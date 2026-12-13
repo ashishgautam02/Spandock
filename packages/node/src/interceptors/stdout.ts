@@ -1,5 +1,5 @@
-import type { LogLevel, LogEntry } from 'spandock-core'
-import { getContext } from 'spandock-core'
+import type { LogLevel, LogEntry } from '@spandock/core'
+import { getContext } from '@spandock/core'
 import { getLogTransport, getNodeConfig } from '../config'
 
 const ANSI_RE = /\x1b\[[0-9;]*m/g

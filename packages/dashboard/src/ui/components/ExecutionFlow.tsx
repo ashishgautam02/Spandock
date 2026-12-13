@@ -6,7 +6,7 @@ import ReactFlow, {
 } from 'reactflow'
 import 'reactflow/dist/style.css'
 import dagre from 'dagre'
-import type { Trace, Span, ServiceType } from 'spandock-core'
+import type { Trace, Span, ServiceType } from '@spandock/core'
 import AnimatedEdge from './AnimatedEdge'
 
 interface ExecNodeData {

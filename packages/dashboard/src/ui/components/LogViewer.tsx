@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
-import type { LogEntry, LogLevel } from 'spandock-core'
+import type { LogEntry, LogLevel } from '@spandock/core'
 
 function formatTime(ts: number): string {
   const d = new Date(ts)

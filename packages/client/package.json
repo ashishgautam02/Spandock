@@ -1,5 +1,5 @@
 {
-  "name": "spandock-client",
+  "name": "@spandock/client",
   "version": "0.1.2",
   "description": "Browser auto-instrumentation for SpanDock observability",
   "main": "./dist/index.js",
@@ -21,13 +21,16 @@
     "dev": "tsup --watch"
   },
   "dependencies": {
-    "spandock-core": "0.1.2"
+    "@spandock/core": "0.1.2"
   },
   "devDependencies": {
     "tsup": "^8.0.1",
     "typescript": "^5.3.3"
   },
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ashishgautam02/spandock.git",

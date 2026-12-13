@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://www.npmjs.com/package/spandock-dashboard"><img src="https://img.shields.io/npm/v/spandock-dashboard?label=spandock-dashboard&color=black&style=flat-square" alt="spandock-dashboard on npm" /></a>
+  <a href="https://www.npmjs.com/package/@spandock/dashboard"><img src="https://img.shields.io/npm/v/@spandock/dashboard?label=@spandock/dashboard&color=black&style=flat-square" alt="@spandock/dashboard on npm" /></a>
   <img src="https://img.shields.io/badge/license-MIT-black?style=flat-square" alt="MIT" />
   <a href="http://razorpay.me/@ashishgautam1058"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-orange?style=flat-square" alt="Buy me a coffee" /></a>
 </p>
@@ -11,7 +11,7 @@ Live observability dashboard for [spandock](https://github.com/ashishgautam02/sp
 ## Install
 
 ```bash
-npm install spandock-dashboard
+npm install @spandock/dashboard
 ```
 
 ## Usage
@@ -20,7 +20,7 @@ npm install spandock-dashboard
 npx spandock
 ```
 
-Opens at `http://127.0.0.1:4000`. It receives spans from `spandock-node` and `spandock-client` over HTTP and streams updates to the browser over WebSocket.
+Opens at `http://127.0.0.1:4000`. It receives spans from `@spandock/node` and `@spandock/client` over HTTP and streams updates to the browser over WebSocket.
 
 ## Features
 

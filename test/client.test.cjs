@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
-const { setSendFunction } = require('spandock-core')
+const { setSendFunction } = require('@spandock/core')
 
 test('browser instrumentation preserves requests and controls propagation', async () => {
   const requests = []
@@ -28,7 +28,7 @@ test('browser instrumentation preserves requests and controls propagation', asyn
   global.document = { title: 'App', addEventListener() {} }
   global.history = { pushState() {}, replaceState() {} }
   process.env.NEXT_PUBLIC_FLUXORY_SAMPLE_RATE = '0'
-  const clientSdk = require('spandock-client')
+  const clientSdk = require('@spandock/client')
   const { init, spandock } = clientSdk
   assert.equal(clientSdk.fluxory, spandock, 'legacy tracker alias stays available')
   const api = 'https://api.example'

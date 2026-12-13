@@ -1,4 +1,4 @@
-import { shouldSampleTrace, type Span, type LogEntry } from 'spandock-core'
+import { shouldSampleTrace, type Span, type LogEntry } from '@spandock/core'
 import type { SpanStore } from './store'
 import type { WsBroadcaster } from './ws'
 

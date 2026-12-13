@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react'
-import type { Trace, Span, SpanDockSettings } from 'spandock-core'
-import { shortId } from 'spandock-core'
+import type { Trace, Span, SpanDockSettings } from '@spandock/core'
+import { shortId } from '@spandock/core'
 import { useWebSocket } from './hooks/useWebSocket'
 import { useTraces } from './hooks/useTraces'
 import FlowGraph from './components/FlowGraph'

@@ -5,7 +5,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import {
   startSpan, endSpan, runWithContext,
   createSpanFromTraceparent, formatTraceHeaders, type Span,
-} from 'spandock-core'
+} from '@spandock/core'
 import { getTransport, getNodeConfig } from '../config'
 
 let patched = false

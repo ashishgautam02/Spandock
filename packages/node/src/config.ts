@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { readFileSync } from 'node:fs'
-import { type SpanDockConfig, type DeepPartial, type SpanContext, DEFAULT_CONFIG, SpanTransport, LogTransport, setConfig, setContextStorage } from 'spandock-core'
+import { type SpanDockConfig, type DeepPartial, type SpanContext, DEFAULT_CONFIG, SpanTransport, LogTransport, setConfig, setContextStorage } from '@spandock/core'
 
 let transport: SpanTransport | null = null
 let logTransport: LogTransport | null = null

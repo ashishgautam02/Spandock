@@ -1,4 +1,4 @@
-import { startSpan, type Span, type SpanKind, type ServiceType, type SpanContext } from 'spandock-core'
+import { startSpan, type Span, type SpanKind, type ServiceType, type SpanContext } from '@spandock/core'
 import { getSessionAttributes } from './session'
 
 interface StartClientSpanOpts {

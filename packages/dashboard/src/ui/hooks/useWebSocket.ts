@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import type { Span, Topology, DashboardStats, LogEntry, SpanDockSettings, WSMessage } from 'spandock-core'
+import type { Span, Topology, DashboardStats, LogEntry, SpanDockSettings, WSMessage } from '@spandock/core'
 import { getSessionToken } from '../auth'
 
 interface WSState {

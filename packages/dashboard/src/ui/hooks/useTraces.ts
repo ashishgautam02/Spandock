@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import type { Trace } from 'spandock-core'
+import type { Trace } from '@spandock/core'
 import { getSessionToken } from '../auth'
 
 const API_BASE = window.location.origin

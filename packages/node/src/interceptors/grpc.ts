@@ -1,5 +1,5 @@
 import { loadModule } from '../load-module'
-import { startSpan, endSpan, getContext, formatTraceparent, createSpanFromTraceparent, runWithContext } from 'spandock-core'
+import { startSpan, endSpan, getContext, formatTraceparent, createSpanFromTraceparent, runWithContext } from '@spandock/core'
 import { getTransport, getNodeConfig } from '../config'
 
 let patched = false

@@ -7,7 +7,7 @@
 
 Shared internals for the [spandock](https://github.com/ashishgautam02/spandock) observability suite.
 
-Provides the building blocks used by `spandock-node` and `spandock-client`:
+Provides the building blocks used by `@spandock/node` and `@spandock/client`:
 
 - **Trace & span ID generation** — W3C `traceparent` parsing and formatting
 - **Context propagation** — async context storage and cross-boundary correlation

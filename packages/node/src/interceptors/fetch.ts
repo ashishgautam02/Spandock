@@ -1,4 +1,4 @@
-import { startSpan, endSpan, formatTraceHeaders, getContext, createSpanFromTraceparent } from 'spandock-core'
+import { startSpan, endSpan, formatTraceHeaders, getContext, createSpanFromTraceparent } from '@spandock/core'
 import { getTransport, getNodeConfig } from '../config'
 
 let patched = false

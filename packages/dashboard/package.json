@@ -1,5 +1,5 @@
 {
-  "name": "spandock-dashboard",
+  "name": "@spandock/dashboard",
   "version": "0.1.2",
   "description": "Live observability dashboard for SpanDock",
   "main": "./dist/server/index.js",
@@ -20,7 +20,7 @@
     "start": "node dist/server/index.js"
   },
   "dependencies": {
-    "spandock-core": "0.1.2",
+    "@spandock/core": "0.1.2",
     "sql.js": "^1.16.0",
     "ws": "^8.16.0"
   },
@@ -42,6 +42,9 @@
     "vite": "^5.0.10"
   },
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ashishgautam02/spandock.git",

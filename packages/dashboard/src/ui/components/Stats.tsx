@@ -1,5 +1,5 @@
 import React from 'react'
-import type { DashboardStats } from 'spandock-core'
+import type { DashboardStats } from '@spandock/core'
 
 function formatNumber(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`

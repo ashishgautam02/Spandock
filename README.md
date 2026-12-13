@@ -12,9 +12,9 @@
 <p align="center">
   <a href="http://razorpay.me/@ashishgautam1058"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-orange?style=flat-square" alt="Buy me a coffee" /></a>
   &nbsp;
-  <a href="https://www.npmjs.com/package/spandock-node"><img src="https://img.shields.io/npm/v/spandock-node?label=spandock-node&color=black&style=flat-square" alt="spandock-node on npm" /></a>
-  <a href="https://www.npmjs.com/package/spandock-client"><img src="https://img.shields.io/npm/v/spandock-client?label=spandock-client&color=black&style=flat-square" alt="spandock-client on npm" /></a>
-  <a href="https://www.npmjs.com/package/spandock-dashboard"><img src="https://img.shields.io/npm/v/spandock-dashboard?label=spandock-dashboard&color=black&style=flat-square" alt="spandock-dashboard on npm" /></a>
+  <a href="https://www.npmjs.com/package/@spandock/node"><img src="https://img.shields.io/npm/v/@spandock%2Fnode?label=%40spandock%2Fnode&color=black&style=flat-square" alt="@spandock/node on npm" /></a>
+  <a href="https://www.npmjs.com/package/@spandock/client"><img src="https://img.shields.io/npm/v/@spandock%2Fclient?label=%40spandock%2Fclient&color=black&style=flat-square" alt="@spandock/client on npm" /></a>
+  <a href="https://www.npmjs.com/package/@spandock/dashboard"><img src="https://img.shields.io/npm/v/@spandock%2Fdashboard?label=%40spandock%2Fdashboard&color=black&style=flat-square" alt="@spandock/dashboard on npm" /></a>
   <img src="https://img.shields.io/badge/license-MIT-black?style=flat-square" alt="MIT" />
 </p>
 
@@ -30,10 +30,10 @@ The dashboard connects over WebSocket and renders a live topology graph, trace w
 
 | Package                | Purpose                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------ |
-| `spandock-core`      | Shared types, trace ID generation, context propagation, transport              |
-| `spandock-node`      | Node.js auto-instrumentation (HTTP, Express, databases, queues)                |
-| `spandock-client`    | Browser auto-instrumentation (fetch, XHR, clicks, navigation)                  |
-| `spandock-dashboard` | Live dashboard with collector, topology graph, trace waterfall, and log viewer |
+| `@spandock/core`      | Shared types, trace ID generation, context propagation, transport              |
+| `@spandock/node`      | Node.js auto-instrumentation (HTTP, Express, databases, queues)                |
+| `@spandock/client`    | Browser auto-instrumentation (fetch, XHR, clicks, navigation)                  |
+| `@spandock/dashboard` | Live dashboard with collector, topology graph, trace waterfall, and log viewer |
 
 ### Migrating from `@fluxory/*`
 
@@ -41,22 +41,22 @@ Replace the old package dependencies with the SpanDock names:
 
 ```bash
 npm uninstall @fluxory/core @fluxory/node @fluxory/client @fluxory/dashboard
-npm install spandock-node spandock-client spandock-dashboard
+npm install @spandock/node @spandock/client @spandock/dashboard
 ```
 
-Update package imports to `spandock-node`, `spandock-client`, and `spandock-core`. Existing `fluxory` tracker usage and `FLUXORY_*` environment variables continue to work during migration.
+Update package imports to `@spandock/node`, `@spandock/client`, and `@spandock/core`. Existing `fluxory` tracker usage and `FLUXORY_*` environment variables continue to work during migration.
 
 ## Quick start
 
 ### Backend
 
 ```bash
-npm install spandock-node spandock-dashboard
+npm install @spandock/node @spandock/dashboard
 ```
 
 ```js
 // First line of your app
-require('spandock-node')
+require('@spandock/node')
 ```
 
 Start the dashboard:
@@ -76,7 +76,7 @@ Open `http://127.0.0.1:4000`. Traces appear as your app handles requests.
 ### Frontend
 
 ```bash
-npm install spandock-client
+npm install @spandock/client
 ```
 
 **Option A — env vars (recommended for Next.js):**
@@ -87,14 +87,14 @@ NEXT_PUBLIC_SPANDOCK_API_KEY=your-browser-ingestion-key
 ```
 
 ```js
-import 'spandock-client'
+import '@spandock/client'
 // That's it — auto-initializes from env vars
 ```
 
 **Option B — programmatic:**
 
 ```js
-import { init } from 'spandock-client'
+import { init } from '@spandock/client'
 
 init({
   collectorUrl: 'http://127.0.0.1:4000',
@@ -115,7 +115,7 @@ SPANDOCK_DASHBOARD=true SPANDOCK_API_KEY=my-secret-key SPANDOCK_BROWSER_KEY=brow
 
 ```js
 // client-side
-import { init } from 'spandock-client'
+import { init } from '@spandock/client'
 init({ collectorUrl: 'http://127.0.0.1:4000', apiKey: 'browser-ingestion-key' })
 ```
 
@@ -123,7 +123,7 @@ init({ collectorUrl: 'http://127.0.0.1:4000', apiKey: 'browser-ingestion-key' })
 
 ## Auto-instrumented technologies
 
-### Node.js (`spandock-node`)
+### Node.js (`@spandock/node`)
 
 | Category             | Technologies                                                                 |
 | -------------------- | ---------------------------------------------------------------------------- |
@@ -136,7 +136,7 @@ init({ collectorUrl: 'http://127.0.0.1:4000', apiKey: 'browser-ingestion-key' })
 | **API**        | GraphQL (`graphql`)                                                        |
 | **Logs**       | stdout / stderr capture                                                      |
 
-### Browser (`spandock-client`)
+### Browser (`@spandock/client`)
 
 | Category               | Technologies                         |
 | ---------------------- | ------------------------------------ |
@@ -148,7 +148,7 @@ init({ collectorUrl: 'http://127.0.0.1:4000', apiKey: 'browser-ingestion-key' })
 For anything not auto-instrumented, use the tracker API:
 
 ```ts
-import { spandock } from 'spandock-node' // or 'spandock-client'
+import { spandock } from '@spandock/node' // or '@spandock/client'
 
 // Wrap async operations
 const user = await spandock.trace('load-user', async (span) => {
@@ -205,7 +205,7 @@ All configuration is through environment variables. No config files needed.
 | `SPANDOCK_HOST`      | `127.0.0.1` | Dashboard and collector bind address |
 | `SPANDOCK_API_KEY`   | —        | Server-side key for span and log ingestion |
 | `SPANDOCK_BROWSER_KEY` | —      | Browser key for span ingestion |
-| `SPANDOCK_DASHBOARD` | `false` | Auto-start dashboard from`spandock-node`                  |
+| `SPANDOCK_DASHBOARD` | `false` | Auto-start dashboard from`@spandock/node`                  |
 | `SPANDOCK_DB_PATH`   | —        | SQLite file path for persistence (omit for in-memory only)  |
 
 ### Auth
@@ -240,7 +240,7 @@ These variables require a bundler that replaces static `process.env` references.
 ### Programmatic
 
 ```js
-const { init } = require('spandock-node')
+const { init } = require('@spandock/node')
 
 init({
   serviceName: 'api-gateway',
@@ -284,13 +284,13 @@ Without it, everything is in-memory — fast, ephemeral, zero setup.
 ```
   Your app                         Dashboard (port 4000)
  ┌────────────────┐               ┌──────────────────────┐
- │  spandock-node │── spans ─────>│  Collector            │
+ │  @spandock/node │── spans ─────>│  Collector            │
  │  (auto-patch)  │── logs ──────>│    ↓                  │
  └────────────────┘               │  SpanStore            │
                                   │    ↓          ↓       │
   Browser                         │  WebSocket   SQLite   │
  ┌────────────────┐               │    ↓                  │
- │ spandock-client│── spans ─────>│  React SPA            │
+ │ @spandock/client│── spans ─────>│  React SPA            │
  │  (auto-patch)  │── logs ──────>│  (live dashboard)     │
  └────────────────┘               └──────────────────────┘
 ```

@@ -1,4 +1,4 @@
-import { type DeepPartial, type SpanDockConfig, createTracker } from 'spandock-core'
+import { type DeepPartial, type SpanDockConfig, createTracker } from '@spandock/core'
 import { initNode, getTransport, getLogTransport, getNodeConfig } from './config'
 import { maybeStartDashboard } from './dashboard'
 import { patchHttp } from './interceptors/http'
@@ -30,7 +30,7 @@ export const spandock = createTracker(
 )
 /** @deprecated Use spandock. */
 export const fluxory = spandock
-export type { SpanDockTracker, FluxoryTracker, TrackerSpan, TraceOptions } from 'spandock-core'
+export type { SpanDockTracker, FluxoryTracker, TrackerSpan, TraceOptions } from '@spandock/core'
 
 let initialized = false
 

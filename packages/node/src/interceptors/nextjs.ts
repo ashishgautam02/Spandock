@@ -1,7 +1,7 @@
 import {
   startSpan, endSpan, runWithContext,
   createSpanFromTraceparent, formatTraceparent,
-} from 'spandock-core'
+} from '@spandock/core'
 import { getTransport, getNodeConfig } from '../config'
 
 export function withSpanDockMiddleware(middleware: Function) {

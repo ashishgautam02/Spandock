@@ -1,4 +1,4 @@
-import { type SpanDockConfig, type DeepPartial, DEFAULT_CONFIG, SpanTransport, setConfig } from 'spandock-core'
+import { type SpanDockConfig, type DeepPartial, DEFAULT_CONFIG, SpanTransport, setConfig } from '@spandock/core'
 
 let transport: SpanTransport | null = null
 let clientConfig: SpanDockConfig | null = null

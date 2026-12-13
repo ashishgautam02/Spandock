@@ -2,8 +2,8 @@ const assert = require('node:assert/strict')
 const { once } = require('node:events')
 const http = require('node:http')
 const { test } = require('node:test')
-const { setSendFunction, formatTraceparent } = require('spandock-core')
-const nodeSdk = require('spandock-node')
+const { setSendFunction, formatTraceparent } = require('@spandock/core')
+const nodeSdk = require('@spandock/node')
 const { init, spandock, flush } = nodeSdk
 assert.equal(nodeSdk.fluxory, spandock, 'legacy tracker alias stays available')
 

@@ -1,4 +1,4 @@
-import type { Span, LogEntry, SpanDockSettings } from 'spandock-core'
+import type { Span, LogEntry, SpanDockSettings } from '@spandock/core'
 import fs from 'fs'
 import path from 'path'
 

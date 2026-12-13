@@ -5,7 +5,7 @@ const { test } = require('node:test')
 
 test('dashboard reconciles child-first spans, applies sampling, and scopes browser ingestion', { timeout: 10000 }, async t => {
   const browserOrigin = 'https://app.example'
-  const child = spawn(process.execPath, [require.resolve('spandock-dashboard/bin/spandock.js')], {
+  const child = spawn(process.execPath, [require.resolve('@spandock/dashboard/bin/spandock.js')], {
     env: {
       ...process.env,
       FLUXORY_PORT: '0',

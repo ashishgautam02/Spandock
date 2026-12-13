@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import type { SpanDockSettings } from 'spandock-core'
+import type { SpanDockSettings } from '@spandock/core'
 import { getSessionToken } from '../auth'
 
 const COLLECTOR_URL = `${window.location.protocol}//${window.location.host}`

@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://www.npmjs.com/package/spandock-client"><img src="https://img.shields.io/npm/v/spandock-client?label=spandock-client&color=black&style=flat-square" alt="spandock-client on npm" /></a>
+  <a href="https://www.npmjs.com/package/@spandock/client"><img src="https://img.shields.io/npm/v/@spandock/client?label=@spandock/client&color=black&style=flat-square" alt="@spandock/client on npm" /></a>
   <img src="https://img.shields.io/badge/license-MIT-black?style=flat-square" alt="MIT" />
   <a href="http://razorpay.me/@ashishgautam1058"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-orange?style=flat-square" alt="Buy me a coffee" /></a>
 </p>
@@ -11,7 +11,7 @@ Zero-config browser auto-instrumentation for [spandock](https://github.com/ashis
 ## Install
 
 ```bash
-npm install spandock-client
+npm install @spandock/client
 ```
 
 ## Quick start
@@ -24,14 +24,14 @@ NEXT_PUBLIC_SPANDOCK_API_KEY=your-browser-ingestion-key
 ```
 
 ```js
-import 'spandock-client'
+import '@spandock/client'
 // Auto-initializes from env vars
 ```
 
 **Option B — programmatic:**
 
 ```js
-import { init } from 'spandock-client'
+import { init } from '@spandock/client'
 
 init({
   collectorUrl: 'http://127.0.0.1:4000',
@@ -50,7 +50,7 @@ init({
 ## Custom tracing
 
 ```js
-import { spandock } from 'spandock-client'
+import { spandock } from '@spandock/client'
 
 const order = await spandock.trace('checkout', async (span) => {
   span.setAttribute('cartSize', items.length)

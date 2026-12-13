@@ -1,5 +1,5 @@
 {
-  "name": "spandock-core",
+  "name": "@spandock/core",
   "version": "0.1.2",
   "description": "Core types, trace IDs, and transport for SpanDock observability",
   "main": "./dist/index.js",
@@ -25,6 +25,9 @@
     "typescript": "^5.3.3"
   },
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ashishgautam02/spandock.git",

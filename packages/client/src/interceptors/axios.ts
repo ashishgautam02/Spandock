@@ -1,4 +1,4 @@
-import { endSpan, formatTraceparent, type Span } from 'spandock-core'
+import { endSpan, formatTraceparent, type Span } from '@spandock/core'
 import { startClientSpan } from '../span'
 import { getTransport, getClientConfig } from '../config'
 import { canPropagateTrace, extractPath, isCollectorUrl } from './http-url'

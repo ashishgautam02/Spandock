@@ -1,4 +1,4 @@
-import { generateTraceId, generateSpanId } from 'spandock-core'
+import { generateTraceId, generateSpanId } from '@spandock/core'
 
 let sessionId: string | null = null
 let sessionSpanId: string | null = null

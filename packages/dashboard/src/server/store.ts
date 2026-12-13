@@ -1,4 +1,4 @@
-import type { Span, Trace, Topology, TopologyNode, TopologyEdge, DashboardStats, LogEntry, SpanDockSettings } from 'spandock-core'
+import type { Span, Trace, Topology, TopologyNode, TopologyEdge, DashboardStats, LogEntry, SpanDockSettings } from '@spandock/core'
 import type { Persistence } from './persistence'
 
 const DEFAULT_SETTINGS: SpanDockSettings = {

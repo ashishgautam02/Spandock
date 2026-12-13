@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://www.npmjs.com/package/spandock-node"><img src="https://img.shields.io/npm/v/spandock-node?label=spandock-node&color=black&style=flat-square" alt="spandock-node on npm" /></a>
+  <a href="https://www.npmjs.com/package/@spandock/node"><img src="https://img.shields.io/npm/v/@spandock/node?label=@spandock/node&color=black&style=flat-square" alt="@spandock/node on npm" /></a>
   <img src="https://img.shields.io/badge/license-MIT-black?style=flat-square" alt="MIT" />
   <a href="http://razorpay.me/@ashishgautam1058"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-orange?style=flat-square" alt="Buy me a coffee" /></a>
 </p>
@@ -11,14 +11,14 @@ Zero-config Node.js auto-instrumentation for [spandock](https://github.com/ashis
 ## Install
 
 ```bash
-npm install spandock-node spandock-dashboard
+npm install @spandock/node @spandock/dashboard
 ```
 
 ## Quick start
 
 ```js
 // First line of your app
-require('spandock-node')
+require('@spandock/node')
 ```
 
 Then start the dashboard and open `http://127.0.0.1:4000`:
@@ -51,7 +51,7 @@ SPANDOCK_DASHBOARD=true node app.js
 For anything not auto-instrumented, use the tracker API:
 
 ```js
-import { spandock } from 'spandock-node'
+import { spandock } from '@spandock/node'
 
 // Wrap async operations
 const user = await spandock.trace('load-user', async (span) => {
@@ -77,7 +77,7 @@ spandock.event('cache-miss', { key: 'users:123' })
 ## Configuration
 
 ```js
-const { init } = require('spandock-node')
+const { init } = require('@spandock/node')
 
 init({
   serviceName: 'api-gateway',

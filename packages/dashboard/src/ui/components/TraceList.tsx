@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react'
-import type { Trace } from 'spandock-core'
-import { shortId } from 'spandock-core'
+import type { Trace } from '@spandock/core'
+import { shortId } from '@spandock/core'
 
 function formatDuration(ms?: number): string {
   if (ms == null) return '--'

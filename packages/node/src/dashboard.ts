@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import type { SpanDockConfig } from 'spandock-core'
+import type { SpanDockConfig } from '@spandock/core'
 import { getNodeConfig } from './config'
 import { loadModule } from './load-module'
 
@@ -15,7 +15,7 @@ async function checkPort(url: URL): Promise<boolean> {
 
 function findDashboardBin(): string | null {
   try {
-    return loadModule.resolve('spandock-dashboard/bin/spandock.js')
+    return loadModule.resolve('@spandock/dashboard/bin/spandock.js')
   } catch {
     return null
   }
@@ -36,7 +36,7 @@ export async function maybeStartDashboard(config: SpanDockConfig): Promise<void>
 
   const bin = findDashboardBin()
   if (!bin) {
-    if (config.debug) console.log('[spandock] spandock-dashboard not installed, skipping auto-start')
+    if (config.debug) console.log('[spandock] @spandock/dashboard not installed, skipping auto-start')
     return
   }
 

@@ -1,4 +1,4 @@
-import { type DeepPartial, type SpanDockConfig, createTracker, setContext, endSpan, type Span } from 'spandock-core'
+import { type DeepPartial, type SpanDockConfig, createTracker, setContext, endSpan, type Span } from '@spandock/core'
 import { initClient, getTransport } from './config'
 import { patchFetch } from './interceptors/fetch'
 import { patchXHR } from './interceptors/xhr'
@@ -14,7 +14,7 @@ export { initClient } from './config'
 export const spandock = createTracker(() => getTransport())
 /** @deprecated Use spandock. */
 export const fluxory = spandock
-export type { SpanDockTracker, FluxoryTracker, TrackerSpan, TraceOptions } from 'spandock-core'
+export type { SpanDockTracker, FluxoryTracker, TrackerSpan, TraceOptions } from '@spandock/core'
 
 let initialized = false
 let rootSpan: Span | null = null
