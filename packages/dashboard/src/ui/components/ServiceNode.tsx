@@ -1,6 +1,6 @@
 import React, { memo } from 'react'
 import { Handle, Position, type NodeProps } from 'reactflow'
-import type { ServiceType } from '@fluxory/core'
+import type { ServiceType } from 'spandock-core'
 
 interface ServiceNodeData {
   serviceName: string

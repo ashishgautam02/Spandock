@@ -2,7 +2,8 @@ import http from 'http'
 import fs from 'fs'
 import path from 'path'
 import { URL } from 'url'
-import type { Span, LogEntry } from '@fluxory/core'
+import type { Span, LogEntry } from 'spandock-core'
+import { readEnv } from './env'
 import { SpanStore } from './store'
 import { WsBroadcaster } from './ws'
 import { Collector } from './collector'
@@ -13,16 +14,18 @@ import {
   setSecurityHeaders, getClientIp, validateSpans, validateLogs, auditLog,
 } from './security'
 
-const PORT = parseInt(process.env.FLUXORY_PORT ?? '4000', 10)
+const PORT = parseInt(readEnv('SPANDOCK_PORT') ?? '4000', 10)
+const HOST = readEnv('SPANDOCK_HOST') || '127.0.0.1'
 const UI_DIR = path.resolve(__dirname, '../ui')
-const TRUST_PROXY = process.env.FLUXORY_TRUST_PROXY === 'true'
-const CORS_ORIGIN = process.env.FLUXORY_CORS_ORIGIN ?? ''
+const TRUST_PROXY = readEnv('SPANDOCK_TRUST_PROXY') === 'true'
+const CORS_ORIGIN = readEnv('SPANDOCK_CORS_ORIGIN') ?? ''
 
-const AUTH_USER = process.env.FLUXORY_DASH_USER ?? ''
-const AUTH_PASS = process.env.FLUXORY_DASH_PASS ?? ''
+const AUTH_USER = readEnv('SPANDOCK_DASH_USER') ?? ''
+const AUTH_PASS = readEnv('SPANDOCK_DASH_PASS') ?? ''
 const AUTH_ENABLED = AUTH_USER.length > 0 && AUTH_PASS.length > 0
-const API_KEY = process.env.FLUXORY_API_KEY ?? ''
-const API_KEY_ENABLED = API_KEY.length > 0
+const API_KEY = readEnv('SPANDOCK_API_KEY') ?? ''
+const BROWSER_KEY = readEnv('SPANDOCK_BROWSER_KEY') ?? ''
+const API_KEY_ENABLED = Boolean(API_KEY || BROWSER_KEY)
 
 const sessionStore = new SessionStore()
 const loginLimiter = new LoginLimiter()
@@ -37,19 +40,19 @@ const MIME_TYPES: Record<string, string> = {
   '.ico': 'image/x-icon',
 }
 
-function getToken(req: http.IncomingMessage, url: URL): string | null {
+function getBearerToken(req: http.IncomingMessage): string | null {
   const auth = req.headers['authorization']
   if (auth?.startsWith('Bearer ')) return auth.slice(7)
-  return url.searchParams.get('token')
+  return null
 }
 
-function isAuthed(req: http.IncomingMessage, url: URL): boolean {
+function isAuthed(req: http.IncomingMessage): boolean {
   if (!AUTH_ENABLED) return true
-  const token = getToken(req, url)
+  const token = getBearerToken(req)
   return token != null && sessionStore.has(token)
 }
 
-const DB_PATH = process.env.FLUXORY_DB_PATH ?? ''
+const DB_PATH = readEnv('SPANDOCK_DB_PATH') ?? ''
 const INGESTION_ROUTES = new Set(['/api/spans', '/api/logs'])
 const rateLimiter = new RateLimiter()
 const apiLimiter = new RateLimiter(600)
@@ -57,14 +60,9 @@ const apiLimiter = new RateLimiter(600)
 const persistence = DB_PATH ? new Persistence(DB_PATH) : undefined
 const store = new SpanStore(persistence)
 
-function setCorsHeaders(req: http.IncomingMessage, res: http.ServerResponse, isIngestion: boolean): void {
-  if (CORS_ORIGIN) {
-    const reqOrigin = req.headers.origin ?? ''
-    if (reqOrigin === CORS_ORIGIN) {
-      res.setHeader('Access-Control-Allow-Origin', CORS_ORIGIN)
-    }
-  } else if (isIngestion) {
-    res.setHeader('Access-Control-Allow-Origin', '*')
+function setCorsHeaders(req: http.IncomingMessage, res: http.ServerResponse): void {
+  if (CORS_ORIGIN && req.headers.origin === CORS_ORIGIN) {
+    res.setHeader('Access-Control-Allow-Origin', CORS_ORIGIN)
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-Key')
@@ -78,7 +76,7 @@ const server = http.createServer(async (req, res) => {
   const isIngestion = INGESTION_ROUTES.has(url.pathname)
 
   setSecurityHeaders(res)
-  setCorsHeaders(req, res, isIngestion)
+  setCorsHeaders(req, res)
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204)
@@ -134,12 +132,12 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && url.pathname === '/api/auth/status') {
     res.writeHead(200, { 'Content-Type': 'application/json' })
-    res.end(JSON.stringify({ authRequired: AUTH_ENABLED, authenticated: isAuthed(req, url) }))
+    res.end(JSON.stringify({ authRequired: AUTH_ENABLED, authenticated: isAuthed(req) }))
     return
   }
 
   if (req.method === 'POST' && url.pathname === '/api/auth/logout') {
-    const token = getToken(req, url)
+    const token = getBearerToken(req)
     if (token) sessionStore.delete(token)
     res.writeHead(200, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({ ok: true }))
@@ -150,8 +148,12 @@ const server = http.createServer(async (req, res) => {
 
   if (isIngestion && req.method === 'POST') {
     if (API_KEY_ENABLED) {
-      const provided = (req.headers['x-api-key'] ?? '') as string
-      if (!timingSafeEqual(provided, API_KEY)) {
+      const provided = req.headers['x-api-key']
+      const valid = typeof provided === 'string' && (
+        (Boolean(API_KEY) && timingSafeEqual(provided, API_KEY)) ||
+        (url.pathname === '/api/spans' && Boolean(BROWSER_KEY) && timingSafeEqual(provided, BROWSER_KEY))
+      )
+      if (!valid) {
         auditLog('apikey_rejected', { ip: clientIp, path: url.pathname })
         res.writeHead(403, { 'Content-Type': 'application/json' })
         res.end(JSON.stringify({ error: 'Invalid API key' }))
@@ -167,7 +169,7 @@ const server = http.createServer(async (req, res) => {
 
   // --- Auth gate for dashboard API ---
 
-  if (!(isIngestion && req.method === 'POST') && !isStaticAsset && !isAuthed(req, url)) {
+  if (!(isIngestion && req.method === 'POST') && !isStaticAsset && !isAuthed(req)) {
     res.writeHead(401, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({ error: 'Unauthorized' }))
     return
@@ -186,9 +188,9 @@ const server = http.createServer(async (req, res) => {
         return
       }
       const spans: Span[] = parsed
-      collector.ingest(spans)
+      const accepted = collector.ingest(spans)
       res.writeHead(200, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ accepted: spans.length }))
+      res.end(JSON.stringify({ accepted }))
     } catch (e) {
       const msg = e instanceof Error && e.message === 'Payload too large' ? 'Payload too large' : 'Invalid JSON'
       const code = msg === 'Payload too large' ? 413 : 400
@@ -277,6 +279,31 @@ const server = http.createServer(async (req, res) => {
     return
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/metrics') {
+    const stats = store.getStats()
+    const settings = store.getSettings()
+    const lines = [
+      '# HELP spandock_traces Current number of traces in memory.',
+      '# TYPE spandock_traces gauge',
+      `spandock_traces ${stats.totalTraces}`,
+      '# TYPE spandock_spans gauge',
+      `spandock_spans ${stats.totalSpans}`,
+      '# TYPE spandock_services gauge',
+      `spandock_services ${stats.activeServices}`,
+      '# TYPE spandock_error_rate gauge',
+      `spandock_error_rate ${stats.errorRate.toFixed(2)}`,
+      '# TYPE spandock_avg_latency_ms gauge',
+      `spandock_avg_latency_ms ${stats.avgLatency.toFixed(2)}`,
+      '# TYPE spandock_spans_per_second gauge',
+      `spandock_spans_per_second ${stats.spansPerSecond.toFixed(2)}`,
+      '# TYPE spandock_sample_rate gauge',
+      `spandock_sample_rate ${settings.sampleRate}`,
+    ]
+    res.writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4' })
+    res.end(lines.join('\n') + '\n')
+    return
+  }
+
   if (req.method === 'PUT' && url.pathname === '/api/settings') {
     try {
       const body = await readBody(req, 4096)
@@ -310,10 +337,17 @@ const server = http.createServer(async (req, res) => {
 })
 
 function serveStatic(pathname: string, res: http.ServerResponse): void {
-  let filePath = pathname === '/' ? '/index.html' : pathname
-  const fullPath = path.resolve(UI_DIR, '.' + filePath)
+  if (pathname.includes('\0')) {
+    res.writeHead(400)
+    res.end('Bad request')
+    return
+  }
 
-  if (!fullPath.startsWith(UI_DIR)) {
+  const filePath = pathname === '/' ? '/index.html' : pathname
+  const fullPath = path.resolve(UI_DIR, '.' + filePath)
+  const rel = path.relative(UI_DIR, fullPath)
+
+  if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
     res.writeHead(403)
     res.end('Forbidden')
     return
@@ -352,10 +386,13 @@ const collector = new Collector(store, broadcaster)
 async function start(): Promise<void> {
   await store.restore()
 
-  server.listen(PORT, () => {
-    console.log(`  Dashboard:  http://localhost:${PORT}`)
-    console.log(`  Collector:  http://localhost:${PORT}/api/spans`)
-    console.log(`  WebSocket:  ws://localhost:${PORT}/ws`)
+  server.listen(PORT, HOST, () => {
+    const host = HOST.includes(':') ? `[${HOST}]` : HOST
+    const address = server.address()
+    const port = address && typeof address === 'object' ? address.port : PORT
+    console.log(`  Dashboard:  http://${host}:${port}`)
+    console.log(`  Collector:  http://${host}:${port}/api/spans`)
+    console.log(`  WebSocket:  ws://${host}:${port}/ws`)
     if (DB_PATH) console.log(`  Database:   ${DB_PATH}`)
     if (AUTH_ENABLED) console.log(`  Auth:       dashboard login enabled`)
     if (API_KEY_ENABLED) console.log(`  API Key:    ingestion key required`)
@@ -368,9 +405,13 @@ async function start(): Promise<void> {
 
 start()
 
-function shutdown(): void {
+let shuttingDown = false
+
+async function shutdown(): Promise<void> {
+  if (shuttingDown) return
+  shuttingDown = true
   collector.destroy()
-  store.destroy()
+  await store.destroy()
   rateLimiter.destroy()
   apiLimiter.destroy()
   loginLimiter.destroy()
@@ -379,5 +420,5 @@ function shutdown(): void {
   process.exit(0)
 }
 
-process.on('SIGTERM', shutdown)
-process.on('SIGINT', shutdown)
+process.on('SIGTERM', () => { void shutdown() })
+process.on('SIGINT', () => { void shutdown() })

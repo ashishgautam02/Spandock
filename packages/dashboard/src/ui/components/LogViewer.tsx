@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
-import type { LogEntry, LogLevel } from '@fluxory/core'
+import type { LogEntry, LogLevel } from 'spandock-core'
 
 function formatTime(ts: number): string {
   const d = new Date(ts)
@@ -84,7 +84,7 @@ export default function LogViewer({ logs, services }: LogViewerProps) {
       <div className="log-terminal" ref={scrollRef}>
         {filtered.length === 0 ? (
           <div className="log-empty">
-            No logs yet. Use <code>fluxory.log()</code>, <code>.info()</code>, <code>.warn()</code>, <code>.error()</code> to send logs.
+            No logs yet. Use <code>spandock.log()</code>, <code>.info()</code>, <code>.warn()</code>, <code>.error()</code> to send logs.
           </div>
         ) : (
           filtered.map((log, i) => (

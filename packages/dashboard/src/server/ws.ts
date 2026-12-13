@@ -1,7 +1,7 @@
 import { WebSocketServer, WebSocket } from 'ws'
 import type { Server, IncomingMessage } from 'http'
 import { URL } from 'url'
-import type { Span, LogEntry, FluxorySettings, WSMessage } from '@fluxory/core'
+import type { Span, LogEntry, SpanDockSettings, WSMessage } from 'spandock-core'
 import type { SpanStore } from './store'
 
 export class WsBroadcaster {
@@ -39,7 +39,7 @@ export class WsBroadcaster {
     this.broadcast({ type: 'log', data: log })
   }
 
-  broadcastSettings(settings: FluxorySettings): void {
+  broadcastSettings(settings: SpanDockSettings): void {
     this.broadcast({ type: 'settings', data: settings })
   }
 

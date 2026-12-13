@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react'
+import { setSessionToken } from '../auth'
 
 interface LoginProps {
   onLogin: (token: string) => void
@@ -23,7 +24,7 @@ export default function Login({ onLogin }: LoginProps) {
       })
       const data = await res.json()
       if (res.ok && data.token) {
-        sessionStorage.setItem('fluxory_token', data.token)
+        setSessionToken(data.token)
         onLogin(data.token)
       } else {
         setError(data.error || 'Login failed')
@@ -51,7 +52,7 @@ export default function Login({ onLogin }: LoginProps) {
               <path d="M6 16h5l3-7 4 14 3-7h5" stroke="#fafafa" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </div>
-          <h1 className="login-title">fluxory</h1>
+          <h1 className="login-title">SpanDock</h1>
           <p className="login-subtitle">Sign in to continue to your dashboard</p>
         </div>
 
@@ -126,7 +127,7 @@ export default function Login({ onLogin }: LoginProps) {
           )}
         </button>
 
-        <p className="login-footer">Protected by fluxory security</p>
+        <p className="login-footer">Protected by spandock security</p>
       </form>
     </div>
   )

@@ -1,4 +1,5 @@
-import { startSpan, endSpan, getContext, formatTraceparent } from '@fluxory/core'
+import { loadModule } from '../load-module'
+import { startSpan, endSpan, getContext, formatTraceparent, createSpanFromTraceparent, runWithContext } from 'spandock-core'
 import { getTransport, getNodeConfig } from '../config'
 
 let patched = false
@@ -8,7 +9,7 @@ export function patchGrpc(): void {
   patched = true
 
   try {
-    const grpc = require('@grpc/grpc-js')
+    const grpc = loadModule('@grpc/grpc-js')
     patchGrpcClient(grpc)
     patchGrpcServer(grpc)
   } catch {}
@@ -49,7 +50,7 @@ function patchGrpcClient(grpc: { Client?: { prototype: Record<string, unknown> }
     })
 
     if (metadata && typeof metadata.set === 'function') {
-      metadata.set('traceparent', formatTraceparent(span.traceId, span.spanId))
+      metadata.set('traceparent', formatTraceparent(span.traceId, span.spanId, span.sampled))
     }
 
     const wrappedCallback = (err: Error | null, ...rest: unknown[]) => {
@@ -82,11 +83,12 @@ function patchGrpcServer(grpc: { Server?: { prototype: { register?: Function } }
       const config = getNodeConfig()
       if (!config?.enabled) return handler(call, callback)
 
+      const header = call.metadata?.get?.('traceparent')?.[0]
       const span = startSpan({
         operationName: `grpc.${extractMethod(name)}`,
         kind: 'server',
         serviceType: 'server',
-        parentContext: getContext(),
+        context: createSpanFromTraceparent(typeof header === 'string' ? header : null),
         attributes: {
           'rpc.system': 'grpc',
           'rpc.method': extractMethod(name),
@@ -101,7 +103,7 @@ function patchGrpcServer(grpc: { Server?: { prototype: { register?: Function } }
         callback(err, ...rest)
       }
 
-      return handler(call, wrappedCallback)
+      return runWithContext(span, () => handler(call, wrappedCallback))
     }
 
     return originalRegister.call(this, name, wrappedHandler, serialize, deserialize, type)

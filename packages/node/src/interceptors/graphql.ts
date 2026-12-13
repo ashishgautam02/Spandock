@@ -1,4 +1,5 @@
-import { startSpan, endSpan, getContext } from '@fluxory/core'
+import { loadModule } from '../load-module'
+import { startSpan, endSpan, getContext } from 'spandock-core'
 import { getTransport, getNodeConfig } from '../config'
 
 let patched = false
@@ -8,7 +9,7 @@ export function patchGraphQL(): void {
   patched = true
 
   try {
-    const graphql = require('graphql')
+    const graphql = loadModule('graphql')
     patchExecute(graphql)
   } catch {}
 }

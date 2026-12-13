@@ -1,4 +1,5 @@
-import { startSpan, endSpan, getContext } from '@fluxory/core'
+import { loadModule } from '../load-module'
+import { startSpan, endSpan, getContext } from 'spandock-core'
 import { getTransport, getNodeConfig } from '../config'
 
 let patched = false
@@ -8,7 +9,7 @@ export function patchSequelize(): void {
   patched = true
 
   try {
-    const { Sequelize } = require('sequelize')
+    const { Sequelize } = loadModule('sequelize')
     if (!Sequelize?.prototype) return
 
     const originalQuery = Sequelize.prototype.query

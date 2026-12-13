@@ -1,11 +1,13 @@
 {
-  "name": "fluxory",
+  "name": "spandock",
   "private": true,
   "workspaces": [
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces",
+    "build": "npm run build:core && npm run build:client && npm run build:node && npm run build:dashboard",
+    "typecheck": "npm run build:core && npm run typecheck --workspaces",
+    "test": "node --test",
     "build:core": "npm run build -w packages/core",
     "build:node": "npm run build -w packages/node",
     "build:client": "npm run build -w packages/client",

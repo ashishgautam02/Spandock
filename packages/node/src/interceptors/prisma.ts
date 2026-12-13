@@ -1,4 +1,5 @@
-import { startSpan, endSpan, getContext } from '@fluxory/core'
+import { loadModule } from '../load-module'
+import { startSpan, endSpan, getContext } from 'spandock-core'
 import { getTransport, getNodeConfig } from '../config'
 
 let patched = false
@@ -8,17 +9,17 @@ export function patchPrisma(): void {
   patched = true
 
   try {
-    const { PrismaClient } = require('@prisma/client')
+    const { PrismaClient } = loadModule('@prisma/client')
     if (!PrismaClient?.prototype) return
 
     const originalConnect = PrismaClient.prototype.$connect
     PrismaClient.prototype.$connect = async function patchedConnect(this: {
-      _fluxoryPatched?: boolean
+      _spandockPatched?: boolean
       $use?: Function
       $on?: Function
     }, ...args: unknown[]) {
-      if (!this._fluxoryPatched && typeof this.$use === 'function') {
-        this._fluxoryPatched = true
+      if (!this._spandockPatched && typeof this.$use === 'function') {
+        this._spandockPatched = true
         this.$use(createPrismaMiddleware())
       }
       return originalConnect.apply(this, args)
@@ -28,10 +29,10 @@ export function patchPrisma(): void {
     const patchedProto = Object.create(OriginalConstructor.prototype)
     const originalInit = patchedProto.constructor
 
-    Object.defineProperty(PrismaClient.prototype, '_fluxoryAutoInit', {
+    Object.defineProperty(PrismaClient.prototype, '_spandockAutoInit', {
       value: function () {
-        if (!this._fluxoryPatched && typeof this.$use === 'function') {
-          this._fluxoryPatched = true
+        if (!this._spandockPatched && typeof this.$use === 'function') {
+          this._spandockPatched = true
           this.$use(createPrismaMiddleware())
         }
       },
@@ -44,8 +45,8 @@ export function patchPrisma(): void {
       const original = PrismaClient.prototype[method]
       if (typeof original !== 'function') continue
 
-      PrismaClient.prototype[method] = function patchedRaw(this: { _fluxoryPatched?: boolean; _fluxoryAutoInit?: Function }, ...rawArgs: unknown[]) {
-        if (!this._fluxoryPatched) this._fluxoryAutoInit?.()
+      PrismaClient.prototype[method] = function patchedRaw(this: { _spandockPatched?: boolean; _spandockAutoInit?: Function }, ...rawArgs: unknown[]) {
+        if (!this._spandockPatched) this._spandockAutoInit?.()
 
         const config = getNodeConfig()
         if (!config?.enabled) return original.apply(this, rawArgs)
@@ -79,7 +80,7 @@ export function patchPrisma(): void {
 }
 
 function createPrismaMiddleware() {
-  return async function fluxoryPrismaMiddleware(params: { model?: string; action: string; args: unknown }, next: Function) {
+  return async function spandockPrismaMiddleware(params: { model?: string; action: string; args: unknown }, next: Function) {
     const config = getNodeConfig()
     if (!config?.enabled) return next(params)
 

@@ -1,4 +1,5 @@
-import { startSpan, endSpan, getContext, formatTraceparent, createSpanFromTraceparent, setContext } from '@fluxory/core'
+import { loadModule } from '../load-module'
+import { startSpan, endSpan, getContext, formatTraceparent, createSpanFromTraceparent, runWithContext } from 'spandock-core'
 import { getTransport, getNodeConfig } from '../config'
 
 let patched = false
@@ -8,7 +9,7 @@ export function patchKafka(): void {
   patched = true
 
   try {
-    const { Kafka } = require('kafkajs')
+    const { Kafka } = loadModule('kafkajs')
     if (!Kafka?.prototype) return
 
     const originalProducer = Kafka.prototype.producer
@@ -53,7 +54,7 @@ function patchProducer(producer: { send?: Function; sendBatch?: Function }): voi
 
       for (const msg of payload.messages) {
         if (!msg.headers) msg.headers = {}
-        msg.headers['traceparent'] = formatTraceparent(span.traceId, span.spanId)
+        msg.headers['traceparent'] = formatTraceparent(span.traceId, span.spanId, span.sampled)
       }
 
       try {
@@ -97,7 +98,7 @@ function patchProducer(producer: { send?: Function; sendBatch?: Function }): voi
       for (const tm of batch.topicMessages) {
         for (const msg of tm.messages) {
           if (!msg.headers) msg.headers = {}
-          msg.headers['traceparent'] = formatTraceparent(span.traceId, span.spanId)
+          msg.headers['traceparent'] = formatTraceparent(span.traceId, span.spanId, span.sampled)
         }
       }
 
@@ -142,7 +143,7 @@ function patchConsumer(consumer: { run?: Function }): void {
           kind: 'consumer',
           serviceType: 'queue',
           serviceName: 'kafka',
-          parentContext: ctx.parentSpanId ? ctx : getContext(),
+          context: ctx,
           attributes: {
             'messaging.system': 'kafka',
             'messaging.operation': 'consume',
@@ -151,10 +152,8 @@ function patchConsumer(consumer: { run?: Function }): void {
           },
         })
 
-        setContext({ traceId: span.traceId, spanId: span.spanId })
-
         try {
-          await originalEachMessage(payload)
+          await runWithContext(span, () => originalEachMessage(payload))
           endSpan(span, 'ok')
         } catch (err) {
           endSpan(span, 'error', err instanceof Error ? err.message : String(err))

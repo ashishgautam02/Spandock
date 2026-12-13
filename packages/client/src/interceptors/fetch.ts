@@ -1,15 +1,17 @@
-import { startSpan, endSpan, formatTraceparent, getContext } from '@fluxory/core'
+import { endSpan, formatTraceparent, getContext } from 'spandock-core'
+import { startClientSpan } from '../span'
 import { getTransport, getClientConfig } from '../config'
+import { canPropagateTrace, extractPath, isCollectorUrl } from './http-url'
 
 let patched = false
 
 export function patchFetch(): void {
-  if (patched || typeof window === 'undefined') return
+  if (patched || typeof window === 'undefined' || typeof window.fetch !== 'function') return
   patched = true
 
   const originalFetch = window.fetch.bind(window)
 
-  window.fetch = async function fluxoryFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  window.fetch = async function spandockFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     const config = getClientConfig()
     if (!config?.enabled) return originalFetch(input, init)
 
@@ -20,7 +22,7 @@ export function patchFetch(): void {
       return originalFetch(input, init)
     }
 
-    const span = startSpan({
+    const span = startClientSpan({
       operationName: `${method.toUpperCase()} ${extractPath(url)}`,
       kind: 'client',
       serviceType: 'external',
@@ -32,11 +34,17 @@ export function patchFetch(): void {
       },
     })
 
-    const headers = new Headers(init?.headers)
-    headers.set('traceparent', formatTraceparent(span.traceId, span.spanId))
-
     try {
-      const response = await originalFetch(input, { ...init, headers })
+      const request = typeof input === 'object' && 'headers' in input ? input : undefined
+      let options = init
+      if ((init?.mode ?? request?.mode) !== 'no-cors' && canPropagateTrace(url, config.tracePropagationOrigins)) {
+        const headers = new Headers(init?.headers ?? request?.headers)
+        if (!headers.has('traceparent')) {
+          headers.set('traceparent', formatTraceparent(span.traceId, span.spanId, span.sampled))
+          options = { ...init, headers }
+        }
+      }
+      const response = await originalFetch(input, options)
       span.attributes['http.status_code'] = response.status
       endSpan(span, response.ok ? 'ok' : 'error')
       getTransport()?.add(span)
@@ -46,21 +54,5 @@ export function patchFetch(): void {
       getTransport()?.add(span)
       throw err
     }
-  }
-}
-
-function isCollectorUrl(url: string, collectorUrl: string): boolean {
-  try {
-    return new URL(url).origin === new URL(collectorUrl).origin
-  } catch {
-    return url.includes(collectorUrl)
-  }
-}
-
-function extractPath(url: string): string {
-  try {
-    return new URL(url, window.location.origin).pathname
-  } catch {
-    return url
   }
 }

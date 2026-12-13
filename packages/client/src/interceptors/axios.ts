@@ -1,5 +1,34 @@
-import { startSpan, endSpan, formatTraceparent, getContext } from '@fluxory/core'
+import { endSpan, formatTraceparent, type Span } from 'spandock-core'
+import { startClientSpan } from '../span'
 import { getTransport, getClientConfig } from '../config'
+import { canPropagateTrace, extractPath, isCollectorUrl } from './http-url'
+
+type Headers = Record<string, unknown> & {
+  has?: (name: string) => boolean
+  set?: (name: string, value: string) => void
+}
+
+interface RequestConfig {
+  method?: string
+  url?: string
+  baseURL?: string
+  allowAbsoluteUrls?: boolean
+  headers?: Headers
+  _spandockSpan?: Span
+}
+
+interface AxiosResult {
+  config?: RequestConfig
+  status?: number
+}
+
+interface AxiosInstance {
+  interceptors?: {
+    request?: { use: (callback: (config: RequestConfig) => RequestConfig) => void }
+    response?: { use: (onResponse: (response: AxiosResult) => AxiosResult, onError: (error: unknown) => never) => void }
+  }
+  create?: (...args: unknown[]) => AxiosInstance
+}
 
 let patched = false
 
@@ -8,68 +37,11 @@ export function patchAxios(): void {
   patched = true
 
   try {
-    const axios = require('axios')
-    if (!axios?.interceptors) return
+    const axios: AxiosInstance = require('axios')
+    patchAxiosInstance(axios)
 
-    axios.interceptors.request.use((config: {
-      method?: string
-      url?: string
-      baseURL?: string
-      headers?: Record<string, string>
-      _fluxorySpan?: unknown
-    }) => {
-      const fluxoryConfig = getClientConfig()
-      if (!fluxoryConfig?.enabled) return config
-
-      const url = config.url ?? '/'
-      const fullUrl = config.baseURL ? `${config.baseURL}${url}` : url
-
-      if (isCollectorUrl(fullUrl, fluxoryConfig.collectorUrl)) return config
-
-      const method = (config.method ?? 'GET').toUpperCase()
-      const span = startSpan({
-        operationName: `${method} ${extractPath(fullUrl)}`,
-        kind: 'client',
-        serviceType: 'external',
-        parentContext: getContext(),
-        attributes: {
-          'http.method': method,
-          'http.url': fullUrl,
-          'component': 'axios',
-          ...(config.baseURL ? { 'http.base_url': config.baseURL } : {}),
-        },
-      })
-
-      if (!config.headers) config.headers = {}
-      config.headers['traceparent'] = formatTraceparent(span.traceId, span.spanId)
-      config._fluxorySpan = span
-
-      return config
-    })
-
-    axios.interceptors.response.use(
-      (response: { config?: { _fluxorySpan?: ReturnType<typeof startSpan> }; status?: number }) => {
-        const span = response.config?._fluxorySpan
-        if (span) {
-          span.attributes['http.status_code'] = response.status ?? 0
-          endSpan(span, (response.status ?? 200) < 400 ? 'ok' : 'error')
-          getTransport()?.add(span)
-        }
-        return response
-      },
-      (error: { config?: { _fluxorySpan?: ReturnType<typeof startSpan> }; response?: { status?: number }; message?: string }) => {
-        const span = error.config?._fluxorySpan
-        if (span) {
-          if (error.response?.status) span.attributes['http.status_code'] = error.response.status
-          endSpan(span, 'error', error.message ?? 'Axios request failed')
-          getTransport()?.add(span)
-        }
-        throw error
-      },
-    )
-
-    if (axios.create) {
-      const originalCreate = axios.create
+    const originalCreate = axios.create
+    if (originalCreate) {
       axios.create = function patchedCreate(...args: unknown[]) {
         const instance = originalCreate.apply(this, args)
         patchAxiosInstance(instance)
@@ -79,79 +51,69 @@ export function patchAxios(): void {
   } catch {}
 }
 
-function patchAxiosInstance(instance: {
-  interceptors?: {
-    request?: { use: Function }
-    response?: { use: Function }
-  }
-}): void {
-  if (!instance?.interceptors) return
+function patchAxiosInstance(instance: AxiosInstance): void {
+  const { request, response } = instance.interceptors ?? {}
+  if (!request || !response) return
 
-  instance.interceptors.request.use((config: {
-    method?: string; url?: string; baseURL?: string
-    headers?: Record<string, string>; _fluxorySpan?: unknown
-  }) => {
-    const fluxoryConfig = getClientConfig()
-    if (!fluxoryConfig?.enabled) return config
+  request.use(config => {
+    const spandockConfig = getClientConfig()
+    if (!spandockConfig?.enabled) return config
 
-    const url = config.url ?? '/'
-    const fullUrl = config.baseURL ? `${config.baseURL}${url}` : url
-    if (isCollectorUrl(fullUrl, fluxoryConfig.collectorUrl)) return config
+    const path = config.url ?? '/'
+    const absolute = /^([a-z][a-z\d+.-]*:)?\/\//i.test(path)
+    const url = config.baseURL && (!absolute || config.allowAbsoluteUrls === false)
+      ? `${config.baseURL.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`
+      : path
+
+    if (isCollectorUrl(url, spandockConfig.collectorUrl)) return config
 
     const method = (config.method ?? 'GET').toUpperCase()
-    const span = startSpan({
-      operationName: `${method} ${extractPath(fullUrl)}`,
+    const span = startClientSpan({
+      operationName: `${method} ${extractPath(url)}`,
       kind: 'client',
       serviceType: 'external',
-      parentContext: getContext(),
       attributes: {
         'http.method': method,
-        'http.url': fullUrl,
+        'http.url': url,
         'component': 'axios',
+        ...(config.baseURL ? { 'http.base_url': config.baseURL } : {}),
       },
     })
 
-    if (!config.headers) config.headers = {}
-    config.headers['traceparent'] = formatTraceparent(span.traceId, span.spanId)
-    config._fluxorySpan = span
+    if (canPropagateTrace(url, spandockConfig.tracePropagationOrigins)) {
+      const headers = config.headers ?? (config.headers = {})
+      const hasTraceparent = typeof headers.has === 'function'
+        ? headers.has('traceparent')
+        : Object.keys(headers).some(name => name.toLowerCase() === 'traceparent')
+      if (!hasTraceparent) {
+        const traceparent = formatTraceparent(span.traceId, span.spanId, span.sampled)
+        if (typeof headers.set === 'function') headers.set('traceparent', traceparent)
+        else headers.traceparent = traceparent
+      }
+    }
+    config._spandockSpan = span
     return config
   })
 
-  instance.interceptors.response.use(
-    (response: { config?: { _fluxorySpan?: ReturnType<typeof startSpan> }; status?: number }) => {
-      const span = response.config?._fluxorySpan
+  response.use(
+    result => {
+      const span = result.config?._spandockSpan
       if (span) {
-        span.attributes['http.status_code'] = response.status ?? 0
-        endSpan(span, (response.status ?? 200) < 400 ? 'ok' : 'error')
+        span.attributes['http.status_code'] = result.status ?? 0
+        endSpan(span, (result.status ?? 200) < 400 ? 'ok' : 'error')
         getTransport()?.add(span)
       }
-      return response
+      return result
     },
-    (error: { config?: { _fluxorySpan?: ReturnType<typeof startSpan> }; response?: { status?: number }; message?: string }) => {
-      const span = error.config?._fluxorySpan
+    error => {
+      const failure = error as { config?: RequestConfig; response?: AxiosResult; message?: string } | null | undefined
+      const span = failure?.config?._spandockSpan
       if (span) {
-        endSpan(span, 'error', error.message)
+        if (failure?.response?.status) span.attributes['http.status_code'] = failure.response.status
+        endSpan(span, 'error', failure?.message ?? 'Axios request failed')
         getTransport()?.add(span)
       }
       throw error
     },
   )
-}
-
-function isCollectorUrl(url: string, collectorUrl: string): boolean {
-  try {
-    const urlOrigin = typeof window !== 'undefined' ? new URL(url, window.location.origin).origin : new URL(url).origin
-    return urlOrigin === new URL(collectorUrl).origin
-  } catch {
-    return false
-  }
-}
-
-function extractPath(url: string): string {
-  try {
-    const base = typeof window !== 'undefined' ? window.location.origin : undefined
-    return new URL(url, base).pathname
-  } catch {
-    return url
-  }
 }

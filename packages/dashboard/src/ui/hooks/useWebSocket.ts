@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import type { Span, Topology, DashboardStats, LogEntry, FluxorySettings, WSMessage } from '@fluxory/core'
+import type { Span, Topology, DashboardStats, LogEntry, SpanDockSettings, WSMessage } from 'spandock-core'
+import { getSessionToken } from '../auth'
 
 interface WSState {
   connected: boolean
@@ -8,7 +9,7 @@ interface WSState {
   stats: DashboardStats
   recentSpans: Span[]
   logs: LogEntry[]
-  settings: FluxorySettings
+  settings: SpanDockSettings
 }
 
 const EMPTY_TOPOLOGY: Topology = { nodes: [], edges: [] }
@@ -16,7 +17,7 @@ const EMPTY_STATS: DashboardStats = {
   totalTraces: 0, totalSpans: 0, activeServices: 0,
   errorRate: 0, avgLatency: 0, spansPerSecond: 0,
 }
-const DEFAULT_SETTINGS: FluxorySettings = {
+const DEFAULT_SETTINGS: SpanDockSettings = {
   retentionMinutes: 1440, maxTraces: 10_000, maxLogs: 50_000, sampleRate: 1.0,
 }
 const MAX_RECENT_SPANS = 200
@@ -70,7 +71,7 @@ export function useWebSocket(url: string) {
             }))
             break
           case 'settings':
-            setState(s => ({ ...s, settings: msg.data as FluxorySettings }))
+            setState(s => ({ ...s, settings: msg.data as SpanDockSettings }))
             break
         }
       } catch {}
@@ -90,7 +91,7 @@ export function useWebSocket(url: string) {
     connect()
 
     const base = url.replace('ws://', 'http://').replace('wss://', 'https://').replace(/\/ws(\?.*)?$/, '')
-    const token = sessionStorage.getItem('fluxory_token')
+    const token = getSessionToken()
     const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {}
     fetch(`${base}/api/logs?limit=500`, { headers })
       .then(r => r.ok ? r.json() : [])

@@ -1,17 +1,16 @@
 import {
-  startSpan, endSpan, getContext, setContext,
+  startSpan, endSpan, runWithContext,
   createSpanFromTraceparent, formatTraceparent,
-} from '@fluxory/core'
+} from 'spandock-core'
 import { getTransport, getNodeConfig } from '../config'
 
-export function withFluxoryMiddleware(middleware: Function) {
-  return async function fluxoryMiddleware(request: { headers: { get?: Function }; method?: string; url?: string; nextUrl?: { pathname?: string } }, ...rest: unknown[]) {
+export function withSpanDockMiddleware(middleware: Function) {
+  return async function spandockMiddleware(request: { headers: { get?: Function }; method?: string; url?: string; nextUrl?: { pathname?: string } }, ...rest: unknown[]) {
     const config = getNodeConfig()
     if (!config?.enabled) return middleware(request, ...rest)
 
     const traceparent = request.headers.get?.('traceparent') ?? null
     const ctx = createSpanFromTraceparent(traceparent)
-    setContext(ctx)
 
     const pathname = request.nextUrl?.pathname ?? new URL(request.url ?? '/', 'http://localhost').pathname
 
@@ -19,7 +18,7 @@ export function withFluxoryMiddleware(middleware: Function) {
       operationName: `middleware:${pathname}`,
       kind: 'server',
       serviceType: 'server',
-      parentContext: ctx.parentSpanId ? ctx : null,
+      context: ctx,
       attributes: {
         'http.method': request.method ?? 'GET',
         'http.route': pathname,
@@ -29,13 +28,13 @@ export function withFluxoryMiddleware(middleware: Function) {
     })
 
     try {
-      const response = await middleware(request, ...rest)
+      const response = await runWithContext(span, () => middleware(request, ...rest))
 
       if (response?.status) {
         span.attributes['http.status_code'] = response.status
       }
       if (response?.headers?.set) {
-        response.headers.set('traceparent', formatTraceparent(span.traceId, span.spanId))
+        response.headers.set('traceparent', formatTraceparent(span.traceId, span.spanId, span.sampled))
       }
 
       endSpan(span, (response?.status ?? 200) < 400 ? 'ok' : 'error')
@@ -49,7 +48,7 @@ export function withFluxoryMiddleware(middleware: Function) {
   }
 }
 
-export function withFluxoryAction<T extends (...args: unknown[]) => Promise<unknown>>(
+export function withSpanDockAction<T extends (...args: unknown[]) => Promise<unknown>>(
   name: string,
   action: T,
 ): T {
@@ -61,7 +60,6 @@ export function withFluxoryAction<T extends (...args: unknown[]) => Promise<unkn
       operationName: `action:${name}`,
       kind: 'server',
       serviceType: 'server',
-      parentContext: getContext(),
       attributes: {
         'next.action': name,
         'component': 'next-server-action',
@@ -69,7 +67,7 @@ export function withFluxoryAction<T extends (...args: unknown[]) => Promise<unkn
     })
 
     try {
-      const result = await action(...args)
+      const result = await runWithContext(span, () => action(...args))
       endSpan(span, 'ok')
       getTransport()?.add(span)
       return result
@@ -81,14 +79,13 @@ export function withFluxoryAction<T extends (...args: unknown[]) => Promise<unkn
   }) as T
 }
 
-export function withFluxoryRoute(handler: Function) {
-  return async function fluxoryRoute(request: { headers: { get?: Function }; method?: string; url?: string }, context?: unknown) {
+export function withSpanDockRoute(handler: Function) {
+  return async function spandockRoute(request: { headers: { get?: Function }; method?: string; url?: string }, context?: unknown) {
     const config = getNodeConfig()
     if (!config?.enabled) return handler(request, context)
 
     const traceparent = request.headers.get?.('traceparent') ?? null
     const ctx = createSpanFromTraceparent(traceparent)
-    setContext(ctx)
 
     const url = request.url ? new URL(request.url).pathname : '/api/unknown'
 
@@ -96,7 +93,7 @@ export function withFluxoryRoute(handler: Function) {
       operationName: `${request.method ?? 'GET'} ${url}`,
       kind: 'server',
       serviceType: 'server',
-      parentContext: ctx.parentSpanId ? ctx : null,
+      context: ctx,
       attributes: {
         'http.method': request.method ?? 'GET',
         'http.route': url,
@@ -105,7 +102,7 @@ export function withFluxoryRoute(handler: Function) {
     })
 
     try {
-      const response = await handler(request, context)
+      const response = await runWithContext(span, () => handler(request, context))
 
       if (response?.status) {
         span.attributes['http.status_code'] = response.status
@@ -121,3 +118,10 @@ export function withFluxoryRoute(handler: Function) {
     }
   }
 }
+
+/** @deprecated Use withSpanDockMiddleware. */
+export const withFluxoryMiddleware = withSpanDockMiddleware
+/** @deprecated Use withSpanDockAction. */
+export const withFluxoryAction = withSpanDockAction
+/** @deprecated Use withSpanDockRoute. */
+export const withFluxoryRoute = withSpanDockRoute

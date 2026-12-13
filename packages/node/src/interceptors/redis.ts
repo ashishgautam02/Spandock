@@ -1,4 +1,5 @@
-import { startSpan, endSpan, getContext } from '@fluxory/core'
+import { loadModule } from '../load-module'
+import { startSpan, endSpan, getContext } from 'spandock-core'
 import { getTransport, getNodeConfig } from '../config'
 
 let patched = false
@@ -13,7 +14,7 @@ export function patchRedis(): void {
 
 function tryPatchIoredis(): void {
   try {
-    const Redis = require('ioredis')
+    const Redis = loadModule('ioredis')
     if (!Redis?.prototype) return
 
     const originalSendCommand = Redis.prototype.sendCommand
@@ -55,7 +56,7 @@ function tryPatchIoredis(): void {
 
 function tryPatchNodeRedis(): void {
   try {
-    const redis = require('redis')
+    const redis = loadModule('redis')
     const originalCreateClient = redis.createClient
     if (typeof originalCreateClient !== 'function') return
 

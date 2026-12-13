@@ -1,4 +1,5 @@
-import { startSpan, endSpan, getContext } from '@fluxory/core'
+import { loadModule } from '../load-module'
+import { startSpan, endSpan, getContext } from 'spandock-core'
 import { getTransport, getNodeConfig } from '../config'
 
 let patched = false
@@ -8,7 +9,7 @@ export function patchPg(): void {
   patched = true
 
   try {
-    const pg = require('pg')
+    const pg = loadModule('pg')
 
     const originalQuery = pg.Client.prototype.query
     pg.Client.prototype.query = function patchedQuery(this: { database?: string; connectionParameters?: { database?: string } }, ...args: unknown[]) {

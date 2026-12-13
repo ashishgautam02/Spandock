@@ -1,119 +1,126 @@
-import http from 'http'
-import https from 'https'
+import { errorMonitor } from 'node:events'
+import http from 'node:http'
+import https from 'node:https'
+import { syncBuiltinESMExports } from 'node:module'
 import {
-  startSpan, endSpan, getContext, setContext, getTraceparentHeader,
-  createSpanFromTraceparent, formatTraceparent,
-  type Span, type SpanContext,
-} from '@fluxory/core'
+  startSpan, endSpan, runWithContext,
+  createSpanFromTraceparent, formatTraceHeaders, type Span,
+} from 'spandock-core'
 import { getTransport, getNodeConfig } from '../config'
 
 let patched = false
-
-function sanitizeHeaders(
-  headers: Record<string, string | string[] | undefined>,
-  redact: string[],
-): Record<string, string> {
-  const result: Record<string, string> = {}
-  for (const [key, val] of Object.entries(headers)) {
-    if (val === undefined) continue
-    result[key] = redact.includes(key.toLowerCase()) ? '[REDACTED]' : String(val)
-  }
-  return result
-}
+const requestSpans = new WeakMap<http.IncomingMessage, Span>()
 
 function patchClientRequest(mod: typeof http | typeof https, protocol: string): void {
   const originalRequest = mod.request
+  const originalGet = mod.get
 
   mod.request = function patchedRequest(this: unknown, ...args: unknown[]): http.ClientRequest {
     const req = (originalRequest as Function).apply(this, args) as http.ClientRequest
-    const config = getNodeConfig()
-    if (!config?.enabled) return req
+    if (!getNodeConfig()?.enabled) return req
 
-    const url = `${protocol}://${req.getHeader('host') ?? 'unknown'}${req.path}`
     const span = startSpan({
       operationName: `${req.method} ${req.path}`,
       kind: 'client',
       serviceType: 'external',
       attributes: {
-        'http.method': req.method ?? 'GET',
-        'http.url': url,
+        'http.method': req.method,
+        'http.url': `${protocol}://${req.getHeader('host') ?? 'unknown'}${req.path}`,
         'http.scheme': protocol,
       },
     })
 
-    const traceparent = formatTraceparent(span.traceId, span.spanId)
-    req.setHeader('traceparent', traceparent)
+    if (!req.headersSent && !req.hasHeader('traceparent')) {
+      const headers = formatTraceHeaders(span)
+      req.setHeader('traceparent', headers.traceparent)
+      req.setHeader('tracestate', headers.tracestate)
+    }
 
-    req.on('response', (res) => {
+    req.once('response', (res) => {
+      if (span.endTime !== undefined) return
       span.attributes['http.status_code'] = res.statusCode ?? 0
       endSpan(span, (res.statusCode ?? 500) < 400 ? 'ok' : 'error')
       getTransport()?.add(span)
     })
 
-    req.on('error', (err) => {
+    // Observe errors without changing how EventEmitter handles unhandled errors.
+    req.once(errorMonitor, (err: Error) => {
+      if (span.endTime !== undefined) return
       endSpan(span, 'error', err.message)
       getTransport()?.add(span)
     })
 
     return req
   } as typeof http.request
+
+  mod.get = function patchedGet(this: unknown, ...args: unknown[]): http.ClientRequest {
+    if (!getNodeConfig()?.enabled) return (originalGet as Function).apply(this, args)
+    const req = (mod.request as Function).apply(this, args) as http.ClientRequest
+    req.end()
+    return req
+  } as typeof http.get
 }
 
-function patchIncomingRequest(): void {
-  const originalCreateServer = http.createServer
+export function instrumentRequest<T>(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  protocol: string,
+  handle: () => T,
+  route?: string,
+): T {
+  if (!getNodeConfig()?.enabled) return handle()
+  const existing = requestSpans.get(req)
+  if (existing) {
+    if (route !== undefined) existing.attributes['http.route'] = route
+    return handle()
+  }
 
-  http.createServer = function patchedCreateServer(
-    ...args: Parameters<typeof http.createServer>
-  ): http.Server {
-    const server = originalCreateServer.apply(this, args)
-    const originalListeners = server.listeners('request').slice()
+  const requestRoute = route ?? req.url ?? '/'
+  const header = req.headers.traceparent
+  const tracestate = req.headers.tracestate
+  const context = createSpanFromTraceparent(
+    typeof header === 'string' ? header : null,
+    typeof tracestate === 'string' ? tracestate : null,
+  )
+  const span = startSpan({
+    operationName: `${req.method ?? 'GET'} ${requestRoute}`,
+    kind: 'server',
+    context,
+    attributes: {
+      'http.method': req.method ?? 'GET',
+      'http.url': req.url ?? '/',
+      'http.route': requestRoute,
+      'http.scheme': protocol,
+    },
+  })
+  requestSpans.set(req, span)
+  if (!res.headersSent && !res.hasHeader('traceparent')) {
+    const headers = formatTraceHeaders(span)
+    res.setHeader('traceparent', headers.traceparent)
+    res.setHeader('tracestate', headers.tracestate)
+  }
 
-    server.removeAllListeners('request')
-    server.on('request', (req: http.IncomingMessage, res: http.ServerResponse) => {
-      const config = getNodeConfig()
-      if (!config?.enabled) {
-        for (const listener of originalListeners) {
-          (listener as Function)(req, res)
-        }
-        return
-      }
+  function complete(): void {
+    res.removeListener('finish', complete)
+    res.removeListener('close', complete)
+    span.attributes['http.status_code'] = res.statusCode
+    const aborted = !res.writableFinished
+    endSpan(span, aborted || res.statusCode >= 400 ? 'error' : 'ok', aborted ? 'Response closed before completion' : undefined)
+    getTransport()?.add(span)
+  }
 
-      const traceparentHeader = req.headers['traceparent'] as string | undefined
-      const ctx = createSpanFromTraceparent(traceparentHeader ?? null)
-      setContext(ctx)
+  res.once('finish', complete)
+  res.once('close', complete)
+  return runWithContext(context, handle)
+}
 
-      const span = startSpan({
-        operationName: `${req.method} ${req.url}`,
-        kind: 'server',
-        parentContext: ctx.parentSpanId ? ctx : null,
-        attributes: {
-          'http.method': req.method ?? 'GET',
-          'http.url': req.url ?? '/',
-          'http.scheme': 'http',
-        },
-      })
-      span.traceId = ctx.traceId
-      span.spanId = ctx.spanId
-      span.parentSpanId = ctx.parentSpanId
-
-      res.setHeader('traceparent', formatTraceparent(span.traceId, span.spanId))
-
-      const originalEnd = res.end
-      res.end = function patchedEnd(this: http.ServerResponse, ...endArgs: unknown[]): http.ServerResponse {
-        span.attributes['http.status_code'] = res.statusCode
-        endSpan(span, res.statusCode < 400 ? 'ok' : 'error')
-        getTransport()?.add(span)
-        setContext(null)
-        return (originalEnd as Function).apply(this, endArgs)
-      } as typeof res.end
-
-      for (const listener of originalListeners) {
-        (listener as Function)(req, res)
-      }
-    })
-
-    return server
-  } as typeof http.createServer
+function patchIncomingRequest(prototype: http.Server | https.Server, protocol: string): void {
+  const originalEmit = prototype.emit
+  prototype.emit = function patchedEmit(this: http.Server, event: string | symbol, ...args: unknown[]): boolean {
+    if (event !== 'request') return Reflect.apply(originalEmit, this, [event, ...args])
+    const [req, res] = args as [http.IncomingMessage, http.ServerResponse]
+    return instrumentRequest(req, res, protocol, () => Reflect.apply(originalEmit, this, [event, ...args]))
+  }
 }
 
 export function patchHttp(): void {
@@ -121,5 +128,7 @@ export function patchHttp(): void {
   patched = true
   patchClientRequest(http, 'http')
   patchClientRequest(https, 'https')
-  patchIncomingRequest()
+  patchIncomingRequest(http.Server.prototype, 'http')
+  patchIncomingRequest(https.Server.prototype, 'https')
+  syncBuiltinESMExports()
 }

@@ -1,4 +1,5 @@
-import { startSpan, endSpan, getContext } from '@fluxory/core'
+import { loadModule } from '../load-module'
+import { startSpan, endSpan, getContext } from 'spandock-core'
 import { getTransport, getNodeConfig } from '../config'
 
 let patched = false
@@ -8,7 +9,7 @@ export function patchTypeORM(): void {
   patched = true
 
   try {
-    const typeorm = require('typeorm')
+    const typeorm = loadModule('typeorm')
 
     const DataSource = typeorm.DataSource
     if (DataSource?.prototype) {
@@ -75,7 +76,7 @@ function patchQueryRunner(typeorm: { QueryRunner?: { prototype: { query?: Functi
   if (!QueryRunner?.prototype?.query) return
 
   const original = QueryRunner.prototype.query
-  if ((original as { _fluxoryPatched?: boolean })._fluxoryPatched) return
+  if ((original as { _spandockPatched?: boolean })._spandockPatched) return
 
   QueryRunner.prototype.query = async function patchedRunnerQuery(
     this: { connection?: { options?: { type?: string; database?: string } } },
@@ -115,7 +116,7 @@ function patchQueryRunner(typeorm: { QueryRunner?: { prototype: { query?: Functi
     }
   }
 
-  ;(QueryRunner.prototype.query as { _fluxoryPatched?: boolean })._fluxoryPatched = true
+  ;(QueryRunner.prototype.query as { _spandockPatched?: boolean })._spandockPatched = true
 }
 
 function extractOperation(sql: string): string {

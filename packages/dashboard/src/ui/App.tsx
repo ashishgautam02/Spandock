@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react'
-import type { Trace, Span, FluxorySettings } from '@fluxory/core'
-import { shortId } from '@fluxory/core'
+import type { Trace, Span, SpanDockSettings } from 'spandock-core'
+import { shortId } from 'spandock-core'
 import { useWebSocket } from './hooks/useWebSocket'
 import { useTraces } from './hooks/useTraces'
 import FlowGraph from './components/FlowGraph'
@@ -12,6 +12,7 @@ import Stats from './components/Stats'
 import LogViewer from './components/LogViewer'
 import Settings from './components/Settings'
 import Login from './components/Login'
+import { clearSessionToken, getSessionToken } from './auth'
 
 type ViewMode = 'map' | 'flow'
 type NavTab = 'observe' | 'logs' | 'settings'
@@ -31,23 +32,23 @@ function formatTime(ts: number): string {
 }
 
 function authHeaders(): Record<string, string> {
-  const token = sessionStorage.getItem('fluxory_token')
+  const token = getSessionToken()
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
 function wsUrl(): string {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const token = sessionStorage.getItem('fluxory_token')
+  const token = getSessionToken()
   const base = `${proto}//${window.location.host}/ws`
   return token ? `${base}?token=${token}` : base
 }
 
 export default function App() {
   const [authState, setAuthState] = useState<AuthState>('checking')
-  const [token, setToken] = useState<string | null>(sessionStorage.getItem('fluxory_token'))
+  const [token, setToken] = useState<string | null>(getSessionToken())
 
   useEffect(() => {
-    const existing = sessionStorage.getItem('fluxory_token')
+    const existing = getSessionToken()
     const headers: Record<string, string> = existing ? { Authorization: `Bearer ${existing}` } : {}
     fetch(`${window.location.origin}/api/auth/status`, { headers })
       .then(r => r.json())
@@ -57,7 +58,7 @@ export default function App() {
         } else if (data.authenticated) {
           setAuthState('ready')
         } else {
-          sessionStorage.removeItem('fluxory_token')
+          clearSessionToken()
           setAuthState('login')
         }
       })
@@ -85,7 +86,7 @@ function Dashboard() {
   const [viewMode, setViewMode] = useState<ViewMode>('map')
   const [selectedSpan, setSelectedSpan] = useState<Span | null>(null)
   const [activeTab, setActiveTab] = useState<NavTab>('observe')
-  const [settings, setSettings] = useState<FluxorySettings>(wsSettings)
+  const [settings, setSettings] = useState<SpanDockSettings>(wsSettings)
   const [services, setServices] = useState<string[]>([])
 
   useEffect(() => { setSettings(wsSettings) }, [wsSettings])
@@ -135,7 +136,7 @@ function Dashboard() {
                 <path d="M6 16h5l3-7 4 14 3-7h5" stroke="#fafafa" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </div>
-            fluxory
+            SpanDock
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <div className={connected ? 'live-dot' : ''} style={connected ? {} : { width: 8, height: 8, borderRadius: '50%', background: 'var(--text-muted)' }} />
@@ -275,7 +276,7 @@ function Dashboard() {
                   {selectedSpan ? (
                     <SpanDetail span={selectedSpan} onClose={() => setSelectedSpan(null)} allSpans={selectedTrace.spans} />
                   ) : (
-                    <Waterfall trace={selectedTrace} onSelectSpan={setSelectedSpan} selectedSpanId={selectedSpan?.spanId} />
+                    <Waterfall trace={selectedTrace} onSelectSpan={setSelectedSpan} />
                   )}
                 </div>
               </>

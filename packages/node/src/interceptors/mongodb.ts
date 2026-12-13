@@ -1,4 +1,5 @@
-import { startSpan, endSpan, getContext } from '@fluxory/core'
+import { loadModule } from '../load-module'
+import { startSpan, endSpan, getContext } from 'spandock-core'
 import { getTransport, getNodeConfig } from '../config'
 
 let patched = false
@@ -8,7 +9,7 @@ export function patchMongoDB(): void {
   patched = true
 
   try {
-    const mongodb = require('mongodb')
+    const mongodb = loadModule('mongodb')
     const Collection = mongodb.Collection
 
     if (!Collection?.prototype) return

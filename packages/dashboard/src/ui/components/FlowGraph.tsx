@@ -5,7 +5,7 @@ import ReactFlow, {
 } from 'reactflow'
 import 'reactflow/dist/style.css'
 import dagre from 'dagre'
-import type { Topology, Span, ServiceType } from '@fluxory/core'
+import type { Topology, Span, ServiceType } from 'spandock-core'
 import ServiceNode from './ServiceNode'
 import AnimatedEdge from './AnimatedEdge'
 
@@ -117,7 +117,7 @@ export default function FlowGraph({ topology, recentSpans }: FlowGraphProps) {
         <div className="empty-state-icon">📡</div>
         <h2>No services detected</h2>
         <p>
-          Add <code>@fluxory/node</code> to your backend or <code>@fluxory/client</code> to your frontend to start seeing live data flow.
+          Add <code>spandock-node</code> to your backend or <code>spandock-client</code> to your frontend to start seeing live data flow.
         </p>
       </div>
     )

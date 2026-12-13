@@ -3,7 +3,7 @@
 const BANNER = `
   ╭──────────────────────────────────╮
   │                                  │
-  │   ⚡ fluxory                     │
+  │   ⚡ spandock                     │
   │   live observability dashboard   │
   │                                  │
   ╰──────────────────────────────────╯

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="./assets/logo.svg" width="48" height="48" alt="fluxory" />
+  <img src="./assets/logo.svg" width="48" height="48" alt="SpanDock" />
 </p>
 
-<h1 align="center">fluxory</h1>
+<h1 align="center">SpanDock</h1>
 
 <p align="center">
   Zero-config observability for Node.js and browser applications.<br/>
@@ -12,9 +12,9 @@
 <p align="center">
   <a href="http://razorpay.me/@ashishgautam1058"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-orange?style=flat-square" alt="Buy me a coffee" /></a>
   &nbsp;
-  <a href="https://www.npmjs.com/package/@fluxory/node"><img src="https://img.shields.io/npm/v/@fluxory/node?label=%40fluxory%2Fnode&color=black&style=flat-square" alt="npm" /></a>
-  <a href="https://www.npmjs.com/package/@fluxory/client"><img src="https://img.shields.io/npm/v/@fluxory/client?label=%40fluxory%2Fclient&color=black&style=flat-square" alt="npm" /></a>
-  <a href="https://www.npmjs.com/package/@fluxory/dashboard"><img src="https://img.shields.io/npm/v/@fluxory/dashboard?label=%40fluxory%2Fdashboard&color=black&style=flat-square" alt="npm" /></a>
+  <a href="https://www.npmjs.com/package/spandock-node"><img src="https://img.shields.io/npm/v/spandock-node?label=spandock-node&color=black&style=flat-square" alt="spandock-node on npm" /></a>
+  <a href="https://www.npmjs.com/package/spandock-client"><img src="https://img.shields.io/npm/v/spandock-client?label=spandock-client&color=black&style=flat-square" alt="spandock-client on npm" /></a>
+  <a href="https://www.npmjs.com/package/spandock-dashboard"><img src="https://img.shields.io/npm/v/spandock-dashboard?label=spandock-dashboard&color=black&style=flat-square" alt="spandock-dashboard on npm" /></a>
   <img src="https://img.shields.io/badge/license-MIT-black?style=flat-square" alt="MIT" />
 </p>
 
@@ -22,7 +22,7 @@
 
 ## What it does
 
-**fluxory** auto-patches your HTTP calls, database queries, cache hits, message queues, and browser interactions — then correlates them into end-to-end traces using the W3C `traceparent` header. No manual span wiring required.
+**spandock** auto-patches your HTTP calls, database queries, cache hits, message queues, and browser interactions — then correlates them into end-to-end traces using the W3C `traceparent` header. No manual span wiring required.
 
 The dashboard connects over WebSocket and renders a live topology graph, trace waterfall, log viewer, and span detail view — all in real time.
 
@@ -30,72 +30,100 @@ The dashboard connects over WebSocket and renders a live topology graph, trace w
 
 | Package                | Purpose                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------ |
-| `@fluxory/core`      | Shared types, trace ID generation, context propagation, transport              |
-| `@fluxory/node`      | Node.js auto-instrumentation (HTTP, Express, databases, queues)                |
-| `@fluxory/client`    | Browser auto-instrumentation (fetch, XHR, clicks, navigation)                  |
-| `@fluxory/dashboard` | Live dashboard with collector, topology graph, trace waterfall, and log viewer |
+| `spandock-core`      | Shared types, trace ID generation, context propagation, transport              |
+| `spandock-node`      | Node.js auto-instrumentation (HTTP, Express, databases, queues)                |
+| `spandock-client`    | Browser auto-instrumentation (fetch, XHR, clicks, navigation)                  |
+| `spandock-dashboard` | Live dashboard with collector, topology graph, trace waterfall, and log viewer |
+
+### Migrating from `@fluxory/*`
+
+Replace the old package dependencies with the SpanDock names:
+
+```bash
+npm uninstall @fluxory/core @fluxory/node @fluxory/client @fluxory/dashboard
+npm install spandock-node spandock-client spandock-dashboard
+```
+
+Update package imports to `spandock-node`, `spandock-client`, and `spandock-core`. Existing `fluxory` tracker usage and `FLUXORY_*` environment variables continue to work during migration.
 
 ## Quick start
 
 ### Backend
 
 ```bash
-npm install @fluxory/node @fluxory/dashboard
+npm install spandock-node spandock-dashboard
 ```
 
 ```js
 // First line of your app
-require('@fluxory/node')
+require('spandock-node')
 ```
 
 Start the dashboard:
 
 ```bash
-npx fluxory
+npx spandock
 ```
 
 Or auto-start it from your app — one env var, no separate process:
 
 ```bash
-FLUXORY_DASHBOARD=true node app.js
+SPANDOCK_DASHBOARD=true node app.js
 ```
 
-Open `http://localhost:4000`. Traces appear as your app handles requests.
+Open `http://127.0.0.1:4000`. Traces appear as your app handles requests.
 
 ### Frontend
 
 ```bash
-npm install @fluxory/client
+npm install spandock-client
+```
+
+**Option A — env vars (recommended for Next.js):**
+
+```env
+NEXT_PUBLIC_SPANDOCK_COLLECTOR_URL=http://127.0.0.1:4000
+NEXT_PUBLIC_SPANDOCK_API_KEY=your-browser-ingestion-key
 ```
 
 ```js
-import { init } from '@fluxory/client'
+import 'spandock-client'
+// That's it — auto-initializes from env vars
+```
+
+**Option B — programmatic:**
+
+```js
+import { init } from 'spandock-client'
 
 init({
-  collectorUrl: 'http://localhost:4000',
-  apiKey: 'your-api-key',
+  collectorUrl: 'http://127.0.0.1:4000',
+  apiKey: 'your-browser-ingestion-key',
+  tracePropagationOrigins: ['http://127.0.0.1:3001'],
 })
 ```
 
-Browser traces are correlated with server traces via `traceparent` propagation.
+The browser SDK sends `traceparent` to same-origin APIs by default. For a cross-origin API, add its origin to `tracePropagationOrigins` and allow the `traceparent` request header in that API’s CORS configuration.
 
 ### Full stack
 
-Backend auto-starts the dashboard. Frontend points to the same collector. One dashboard shows everything.
+Set `SPANDOCK_CORS_ORIGIN` to the exact origin serving your frontend when it differs from the collector. This example assumes the page is served from `http://127.0.0.1:3000`.
 
 ```bash
-FLUXORY_DASHBOARD=true FLUXORY_API_KEY=my-secret-key node server.js
+SPANDOCK_DASHBOARD=true SPANDOCK_API_KEY=my-secret-key SPANDOCK_BROWSER_KEY=browser-ingestion-key SPANDOCK_CORS_ORIGIN=http://127.0.0.1:3000 node server.js
 ```
 
 ```js
 // client-side
-import { init } from '@fluxory/client'
-init({ collectorUrl: 'http://localhost:4000', apiKey: 'my-secret-key' })
+import { init } from 'spandock-client'
+init({ collectorUrl: 'http://127.0.0.1:4000', apiKey: 'browser-ingestion-key' })
 ```
+
+`SPANDOCK_BROWSER_KEY` permits span ingestion only and is visible to anyone who can load your frontend. Keep `SPANDOCK_API_KEY` in server-side configuration. For a same-origin collector proxy, use a relative `collectorUrl` such as `/telemetry`.
 
 ## Auto-instrumented technologies
 
-### Node.js (`@fluxory/node`)
+### Node.js (`spandock-node`)
 
 | Category             | Technologies                                                                 |
 | -------------------- | ---------------------------------------------------------------------------- |
@@ -108,7 +136,7 @@ init({ collectorUrl: 'http://localhost:4000', apiKey: 'my-secret-key' })
 | **API**        | GraphQL (`graphql`)                                                        |
 | **Logs**       | stdout / stderr capture                                                      |
 
-### Browser (`@fluxory/client`)
+### Browser (`spandock-client`)
 
 | Category               | Technologies                         |
 | ---------------------- | ------------------------------------ |
@@ -120,10 +148,10 @@ init({ collectorUrl: 'http://localhost:4000', apiKey: 'my-secret-key' })
 For anything not auto-instrumented, use the tracker API:
 
 ```ts
-import { fluxory } from '@fluxory/node' // or '@fluxory/client'
+import { spandock } from 'spandock-node' // or 'spandock-client'
 
 // Wrap async operations
-const user = await fluxory.trace('load-user', async (span) => {
+const user = await spandock.trace('load-user', async (span) => {
   span.setAttribute('userId', id)
   const result = await loadUser(id)
   span.setStatus('ok')
@@ -131,7 +159,7 @@ const user = await fluxory.trace('load-user', async (span) => {
 })
 
 // Manual spans
-const span = fluxory.startSpan('process-batch', { kind: 'internal' })
+const span = spandock.startSpan('process-batch', { kind: 'internal' })
 try {
   await processBatch(items)
   span.setStatus('ok')
@@ -140,7 +168,7 @@ try {
 }
 
 // Fire-and-forget events
-fluxory.event('cache-miss', { key: 'users:123' })
+spandock.event('cache-miss', { key: 'users:123' })
 ```
 
 ## Dashboard
@@ -148,7 +176,7 @@ fluxory.event('cache-miss', { key: 'users:123' })
 The dashboard is a standalone server with a built-in UI:
 
 ```bash
-npx fluxory
+npx spandock
 ```
 
 **Features:**
@@ -165,41 +193,58 @@ npx fluxory
 
 ## Configuration
 
+New installations should use the `SPANDOCK_*` and `NEXT_PUBLIC_SPANDOCK_*` variables below. Existing `FLUXORY_*` variables and the `fluxory` JavaScript API alias are still accepted for migration; SpanDock-named settings take precedence when both are set.
+
 All configuration is through environment variables. No config files needed.
 
 ### Core
 
 | Variable              | Default   | Description                                                 |
 | --------------------- | --------- | ----------------------------------------------------------- |
-| `FLUXORY_PORT`      | `4000`  | Dashboard and collector port                                |
-| `FLUXORY_API_KEY`   | —        | API key for ingestion (shared between sender and collector) |
-| `FLUXORY_DASHBOARD` | `false` | Auto-start dashboard from`@fluxory/node`                  |
-| `FLUXORY_DB_PATH`   | —        | SQLite file path for persistence (omit for in-memory only)  |
+| `SPANDOCK_PORT`      | `4000`  | Dashboard and collector port                                |
+| `SPANDOCK_HOST`      | `127.0.0.1` | Dashboard and collector bind address |
+| `SPANDOCK_API_KEY`   | —        | Server-side key for span and log ingestion |
+| `SPANDOCK_BROWSER_KEY` | —      | Browser key for span ingestion |
+| `SPANDOCK_DASHBOARD` | `false` | Auto-start dashboard from`spandock-node`                  |
+| `SPANDOCK_DB_PATH`   | —        | SQLite file path for persistence (omit for in-memory only)  |
 
 ### Auth
 
 | Variable                | Default  | Description                                             |
 | ----------------------- | -------- | ------------------------------------------------------- |
-| `FLUXORY_DASH_USER`   | —       | Dashboard login username (both required to enable auth) |
-| `FLUXORY_DASH_PASS`   | —       | Dashboard login password                                |
-| `FLUXORY_SESSION_TTL` | `1440` | Session lifetime in minutes (default 24h)               |
+| `SPANDOCK_DASH_USER`   | —       | Dashboard login username (both required to enable auth) |
+| `SPANDOCK_DASH_PASS`   | —       | Dashboard login password                                |
+| `SPANDOCK_SESSION_TTL` | `1440` | Session lifetime in minutes (default 24h)               |
+
+### Client (Browser / Next.js)
+
+| Variable | Default | Description |
+|---|---|---|
+| `NEXT_PUBLIC_SPANDOCK_COLLECTOR_URL` | `http://127.0.0.1:4000` | Collector endpoint |
+| `NEXT_PUBLIC_SPANDOCK_API_KEY` | — | Browser ingestion key matching `SPANDOCK_BROWSER_KEY` |
+| `NEXT_PUBLIC_SPANDOCK_SERVICE_NAME` | auto-detected | Service name shown in dashboard |
+| `NEXT_PUBLIC_SPANDOCK_ENABLED` | `true` | Set `false` to disable in certain environments |
+| `NEXT_PUBLIC_SPANDOCK_DEBUG` | `false` | Enable debug logging in browser console |
+| `NEXT_PUBLIC_SPANDOCK_SAMPLE_RATE` | `1.0` | Trace sampling rate (0.0 to 1.0) |
+
+These variables require a bundler that replaces static `process.env` references. For Vite projects using `import.meta.env`, pass those values to `init()`.
 
 ### Security
 
 | Variable                | Default   | Description                                                       |
 | ----------------------- | --------- | ----------------------------------------------------------------- |
-| `FLUXORY_RATE_LIMIT`  | `10000` | Ingestion requests per minute per IP                              |
-| `FLUXORY_TRUST_PROXY` | `false` | Trust`X-Forwarded-For` (enable behind a reverse proxy)          |
-| `FLUXORY_CORS_ORIGIN` | —        | Allowed CORS origin for dashboard API (default: same-origin only) |
+| `SPANDOCK_RATE_LIMIT`  | `10000` | Ingestion requests per minute per IP                              |
+| `SPANDOCK_TRUST_PROXY` | `false` | Trust`X-Forwarded-For` (enable behind a reverse proxy)          |
+| `SPANDOCK_CORS_ORIGIN` | —        | Allowed cross-origin site for dashboard and collector API requests |
 
 ### Programmatic
 
 ```js
-const { init } = require('@fluxory/node')
+const { init } = require('spandock-node')
 
 init({
   serviceName: 'api-gateway',
-  collectorUrl: 'http://localhost:4000',
+  collectorUrl: 'http://127.0.0.1:4000',
   apiKey: 'my-secret-key',
   dashboard: true,
   sampleRate: 0.5,
@@ -209,7 +254,7 @@ init({
 
 ## Security
 
-The dashboard is hardened for production:
+The dashboard binds to loopback by default. Set both dashboard login variables when exposing it through a reverse proxy or a network bind address.
 
 - **Timing-safe auth** — password and API key comparisons use `crypto.timingSafeEqual`
 - **Brute-force protection** — login locked after 10 failed attempts per IP (15-minute window)
@@ -218,16 +263,16 @@ The dashboard is hardened for production:
 - **Input validation** — payloads validated for type, structure, required fields, and batch size (max 1000 items)
 - **Rate limiting** — per-IP sliding window on ingestion (10K/min) and dashboard API (600/min)
 - **Security headers** — CSP, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy
-- **CORS** — dashboard same-origin only by default; ingestion cross-origin allowed (API key protected); configurable via `FLUXORY_CORS_ORIGIN`
+- **CORS** — same-origin by default, with one explicit cross-origin site allowed via `SPANDOCK_CORS_ORIGIN`
 - **Proxy trust** — `X-Forwarded-For` only honored when explicitly enabled
 - **Audit logging** — login attempts, API key rejections, and data clears logged with timestamps and IPs
 
 ## Persistence
 
-Set `FLUXORY_DB_PATH` to persist spans, logs, and settings to SQLite. Data survives server restarts.
+Set `SPANDOCK_DB_PATH` to persist spans, logs, and settings to SQLite. Data survives server restarts.
 
 ```bash
-FLUXORY_DB_PATH=./fluxory.db npx fluxory
+SPANDOCK_DB_PATH=./spandock.db npx spandock
 ```
 
 Uses [sql.js](https://github.com/sql-js/sql.js) (SQLite compiled to WebAssembly) — zero native dependencies, works everywhere Node.js runs.
@@ -239,21 +284,21 @@ Without it, everything is in-memory — fast, ephemeral, zero setup.
 ```
   Your app                         Dashboard (port 4000)
  ┌────────────────┐               ┌──────────────────────┐
- │  @fluxory/node │── spans ─────>│  Collector            │
+ │  spandock-node │── spans ─────>│  Collector            │
  │  (auto-patch)  │── logs ──────>│    ↓                  │
  └────────────────┘               │  SpanStore            │
                                   │    ↓          ↓       │
   Browser                         │  WebSocket   SQLite   │
  ┌────────────────┐               │    ↓                  │
- │ @fluxory/client│── spans ─────>│  React SPA            │
+ │ spandock-client│── spans ─────>│  React SPA            │
  │  (auto-patch)  │── logs ──────>│  (live dashboard)     │
  └────────────────┘               └──────────────────────┘
 ```
 
 ## How it works
 
-1. **Auto-patching** — On import, fluxory monkey-patches supported libraries to create spans automatically
-2. **Context propagation** — The W3C `traceparent` header carries trace and span IDs across service boundaries
+1. **Auto-patching** — On import, spandock monkey-patches supported libraries to create spans automatically
+2. **Context propagation** — The `traceparent` header carries trace and span IDs and the sampling decision across service boundaries
 3. **Batched transport** — Spans are buffered and sent in configurable batches (non-blocking)
 4. **API key auth** — Ingestion endpoints validate the `X-API-Key` header
 5. **Live streaming** — The dashboard receives spans over WebSocket and updates the UI in real time
@@ -263,7 +308,7 @@ Without it, everything is in-memory — fast, ephemeral, zero setup.
 ## Project structure
 
 ```
-fluxory/
+spandock/
 ├── packages/
 │   ├── core/          Shared types, transport, trace IDs
 │   ├── node/          Node.js auto-instrumentation + auto-start
@@ -276,10 +321,12 @@ fluxory/
 ## Development
 
 ```bash
-git clone https://github.com/ashishgautam02/fluxory-npm.git
-cd fluxory
+git clone https://github.com/ashishgautam02/spandock.git
+cd spandock
 npm install
 npm run build
+npm run typecheck
+npm test
 ```
 
 Run the dashboard in dev mode (hot reload):
@@ -290,7 +337,7 @@ npm run dev:dashboard
 
 ## Upcoming Features
 
-> fluxory is just getting started. Here's what's on the roadmap.
+> spandock is just getting started. Here's what's on the roadmap.
 
 |                                                                                                                                         | Feature                          | Description                                                                        |
 | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------- |
@@ -311,7 +358,7 @@ npm run dev:dashboard
 | 🤖                                                                                                                                      | **Slack Bot**              | Query traces and get summaries directly in your channels                           |
 | :map:                                                                                                                                   | **Source Maps**            | Link client-side errors back to original source code                               |
 
-Want to see a feature ship sooner? [Open an issue](https://github.com/ashishgautam02/fluxory-npm/issues) or upvote an existing one.
+Want to see a feature ship sooner? [Open an issue](https://github.com/ashishgautam02/spandock/issues) or upvote an existing one.
 
 ## License
 

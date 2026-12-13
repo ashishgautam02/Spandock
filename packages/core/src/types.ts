@@ -12,6 +12,8 @@ export interface Span {
   traceId: string
   spanId: string
   parentSpanId?: string
+  sampled?: boolean
+  traceState?: string
   operationName: string
   serviceName: string
   serviceType: ServiceType
@@ -60,7 +62,7 @@ export interface Topology {
   edges: TopologyEdge[]
 }
 
-export interface FluxoryConfig {
+export interface SpanDockConfig {
   serviceName: string
   serviceType: ServiceType
   collectorUrl: string
@@ -71,17 +73,25 @@ export interface FluxoryConfig {
   enabled: boolean
   debug: boolean
   sampleRate: number
+  environment: string
+  deployment: string
+  project: string
+  version: string
   redactHeaders: string[]
+  tracePropagationOrigins?: string[]
 }
+
+/** @deprecated Use SpanDockConfig. */
+export type FluxoryConfig = SpanDockConfig
 
 export type DeepPartial<T> = {
   [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P]
 }
 
-export const DEFAULT_CONFIG: FluxoryConfig = {
+export const DEFAULT_CONFIG: SpanDockConfig = {
   serviceName: 'unknown',
   serviceType: 'server',
-  collectorUrl: 'http://localhost:4000',
+  collectorUrl: 'http://127.0.0.1:4000',
   apiKey: '',
   dashboard: false,
   batchSize: 50,
@@ -89,6 +99,10 @@ export const DEFAULT_CONFIG: FluxoryConfig = {
   enabled: true,
   debug: false,
   sampleRate: 1.0,
+  environment: '',
+  deployment: '',
+  project: '',
+  version: '',
   redactHeaders: ['authorization', 'cookie', 'set-cookie', 'x-api-key'],
 }
 
@@ -119,9 +133,12 @@ export interface LogEntry {
   attributes?: Record<string, string | number | boolean>
 }
 
-export interface FluxorySettings {
+export interface SpanDockSettings {
   retentionMinutes: number
   maxTraces: number
   maxLogs: number
   sampleRate: number
 }
+
+/** @deprecated Use SpanDockSettings. */
+export type FluxorySettings = SpanDockSettings

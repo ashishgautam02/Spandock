@@ -1,20 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import type { FluxorySettings } from '@fluxory/core'
+import type { SpanDockSettings } from 'spandock-core'
+import { getSessionToken } from '../auth'
 
 const COLLECTOR_URL = `${window.location.protocol}//${window.location.host}`
 
 function authHeaders(): Record<string, string> {
-  const token = sessionStorage.getItem('fluxory_token')
+  const token = getSessionToken()
   return token ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' }
 }
 
 interface SettingsProps {
-  settings: FluxorySettings
-  onSettingsChange: (settings: FluxorySettings) => void
+  settings: SpanDockSettings
+  onSettingsChange: (settings: SpanDockSettings) => void
 }
 
 export default function Settings({ settings, onSettingsChange }: SettingsProps) {
-  const [local, setLocal] = useState<FluxorySettings>(settings)
+  const [local, setLocal] = useState<SpanDockSettings>(settings)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
@@ -41,7 +42,7 @@ export default function Settings({ settings, onSettingsChange }: SettingsProps) 
 
   const handleClear = useCallback(async () => {
     if (!confirm('Clear all traces and logs? This cannot be undone.')) return
-    const token = sessionStorage.getItem('fluxory_token')
+    const token = getSessionToken()
     const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {}
     await fetch(`${COLLECTOR_URL}/api/clear`, { method: 'POST', headers })
   }, [])
@@ -52,7 +53,7 @@ export default function Settings({ settings, onSettingsChange }: SettingsProps) 
     <div className="settings-page">
       <div className="settings-header">
         <h2>Settings</h2>
-        <p className="settings-description">Configure retention, limits, and sampling for your Fluxory instance.</p>
+        <p className="settings-description">Configure retention, limits, and sampling for your SpanDock instance.</p>
       </div>
 
       <div className="settings-section">
@@ -141,7 +142,7 @@ export default function Settings({ settings, onSettingsChange }: SettingsProps) 
             />
             <span className="settings-range-value">{Math.round(local.sampleRate * 100)}%</span>
           </div>
-          <span className="settings-hint">Percentage of spans to collect (1.0 = 100%)</span>
+          <span className="settings-hint">Percentage of traces to collect</span>
         </div>
       </div>
 

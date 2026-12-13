@@ -1,16 +1,18 @@
-import { startSpan as coreStartSpan, endSpan, addSpanEvent, getContext } from './context'
+import { startSpan as coreStartSpan, endSpan, addSpanEvent, getContext, runWithContext, type SpanContext } from './context'
 import type { SpanTransport, LogTransport } from './transport'
 import type { Span, SpanKind, ServiceType, LogLevel, LogEntry } from './types'
 
 export interface TraceOptions {
   kind?: SpanKind
   serviceType?: ServiceType
+  parentContext?: SpanContext | null
   attributes?: Record<string, string | number | boolean>
 }
 
 export interface TrackerSpan {
   readonly traceId: string
   readonly spanId: string
+  readonly sampled?: boolean
   setAttribute(key: string, value: string | number | boolean): TrackerSpan
   addEvent(name: string, attributes?: Record<string, string | number | boolean>): TrackerSpan
   setStatus(status: 'ok' | 'error', message?: string): TrackerSpan
@@ -22,6 +24,7 @@ function wrapSpan(raw: Span, transport: SpanTransport | null): TrackerSpan {
   const span: TrackerSpan = {
     get traceId() { return raw.traceId },
     get spanId() { return raw.spanId },
+    get sampled() { return raw.sampled },
     setAttribute(key, value) {
       raw.attributes[key] = value
       return span
@@ -38,15 +41,14 @@ function wrapSpan(raw: Span, transport: SpanTransport | null): TrackerSpan {
     end() {
       if (ended) return
       ended = true
-      if (raw.status === 'unset') raw.status = 'ok'
-      endSpan(raw)
+      endSpan(raw, raw.status === 'unset' ? 'ok' : raw.status)
       transport?.add(raw)
     },
   }
   return span
 }
 
-export interface FluxoryTracker {
+export interface SpanDockTracker {
   trace<T>(name: string, fn: (span: TrackerSpan) => T | Promise<T>, opts?: TraceOptions): Promise<T>
   startSpan(name: string, opts?: TraceOptions): TrackerSpan
   event(name: string, attributes?: Record<string, string | number | boolean>): void
@@ -57,11 +59,14 @@ export interface FluxoryTracker {
   debug(message: string, attributes?: Record<string, string | number | boolean>): void
 }
 
+/** @deprecated Use SpanDockTracker. */
+export type FluxoryTracker = SpanDockTracker
+
 export function createTracker(
   getTransport: () => SpanTransport | null,
   getLogTransport?: () => LogTransport | null,
   getServiceInfo?: () => { serviceName: string; serviceType: ServiceType },
-): FluxoryTracker {
+): SpanDockTracker {
   function emitLog(level: LogLevel, message: string, attributes?: Record<string, string | number | boolean>): void {
     const logTransport = getLogTransport?.()
     if (!logTransport) return
@@ -86,13 +91,13 @@ export function createTracker(
         operationName: name,
         kind: opts?.kind ?? 'internal',
         serviceType: opts?.serviceType,
-        parentContext: getContext(),
+        parentContext: opts?.parentContext,
         attributes: opts?.attributes,
       })
       const transport = getTransport()
       const tracker = wrapSpan(raw, transport)
       try {
-        const result = await fn(tracker)
+        const result = await runWithContext(raw, () => fn(tracker))
         tracker.end()
         return result
       } catch (err) {
@@ -107,7 +112,7 @@ export function createTracker(
         operationName: name,
         kind: opts?.kind ?? 'internal',
         serviceType: opts?.serviceType,
-        parentContext: getContext(),
+        parentContext: opts?.parentContext,
         attributes: opts?.attributes,
       })
       return wrapSpan(raw, getTransport())

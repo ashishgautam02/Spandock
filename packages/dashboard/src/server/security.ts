@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import type { IncomingMessage, ServerResponse } from 'http'
+import { readEnv } from './env'
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024 // 2MB
 
@@ -85,7 +86,7 @@ export class LoginLimiter {
   }
 }
 
-const SESSION_TTL_MS = parseInt(process.env.FLUXORY_SESSION_TTL ?? '', 10) * 60_000 || 24 * 60 * 60_000
+const SESSION_TTL_MS = parseInt(readEnv('SPANDOCK_SESSION_TTL') ?? '', 10) * 60_000 || 24 * 60 * 60_000
 
 interface SessionEntry {
   createdAt: number
@@ -137,7 +138,7 @@ export function setSecurityHeaders(res: ServerResponse): void {
   res.setHeader('X-XSS-Protection', '1; mode=block')
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; img-src 'self' data:;")
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self' ws: wss:;")
 }
 
 export function getClientIp(req: IncomingMessage, trustProxy: boolean): string {
@@ -159,6 +160,12 @@ export function validateSpans(data: unknown): { valid: boolean; spans: unknown[]
     const s = item as Record<string, unknown>
     if (typeof s.traceId !== 'string' || typeof s.spanId !== 'string' || typeof s.operationName !== 'string' || typeof s.serviceName !== 'string') {
       return { valid: false, spans: [], error: 'Missing required fields: traceId, spanId, operationName, serviceName' }
+    }
+    if (typeof s.startTime !== 'number' || !Number.isFinite(s.startTime) ||
+      (s.duration != null && (typeof s.duration !== 'number' || !Number.isFinite(s.duration) || s.duration < 0)) ||
+      (s.parentSpanId != null && typeof s.parentSpanId !== 'string') ||
+      !Array.isArray(s.events) || typeof s.attributes !== 'object' || !s.attributes || Array.isArray(s.attributes)) {
+      return { valid: false, spans: [], error: 'Invalid span timing, parent, events, or attributes' }
     }
   }
   return { valid: true, spans: data }

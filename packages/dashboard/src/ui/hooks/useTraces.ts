@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from 'react'
-import type { Trace } from '@fluxory/core'
+import type { Trace } from 'spandock-core'
+import { getSessionToken } from '../auth'
 
 const API_BASE = window.location.origin
 
 function authHeaders(): Record<string, string> {
-  const token = sessionStorage.getItem('fluxory_token')
+  const token = getSessionToken()
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 

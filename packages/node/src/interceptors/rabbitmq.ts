@@ -1,4 +1,5 @@
-import { startSpan, endSpan, getContext, formatTraceparent, createSpanFromTraceparent } from '@fluxory/core'
+import { loadModule } from '../load-module'
+import { startSpan, endSpan, getContext, formatTraceparent, createSpanFromTraceparent, runWithContext } from 'spandock-core'
 import { getTransport, getNodeConfig } from '../config'
 
 let patched = false
@@ -8,7 +9,7 @@ export function patchRabbitMQ(): void {
   patched = true
 
   try {
-    const amqplib = require('amqplib')
+    const amqplib = loadModule('amqplib')
 
     const originalConnect = amqplib.connect
     if (typeof originalConnect === 'function') {
@@ -62,7 +63,7 @@ function patchChannel(channel: { publish?: Function; sendToQueue?: Function; con
         },
       })
 
-      const headers = { ...options?.headers, traceparent: formatTraceparent(span.traceId, span.spanId) }
+      const headers = { ...options?.headers, traceparent: formatTraceparent(span.traceId, span.spanId, span.sampled) }
       const enrichedOptions = { ...options, headers }
 
       try {
@@ -101,7 +102,7 @@ function patchChannel(channel: { publish?: Function; sendToQueue?: Function; con
         },
       })
 
-      const headers = { ...options?.headers, traceparent: formatTraceparent(span.traceId, span.spanId) }
+      const headers = { ...options?.headers, traceparent: formatTraceparent(span.traceId, span.spanId, span.sampled) }
       const enrichedOptions = { ...options, headers }
 
       try {
@@ -136,7 +137,7 @@ function patchChannel(channel: { publish?: Function; sendToQueue?: Function; con
           kind: 'consumer',
           serviceType: 'queue',
           serviceName: 'rabbitmq',
-          parentContext: ctx.parentSpanId ? ctx : getContext(),
+          context: ctx,
           attributes: {
             'messaging.system': 'rabbitmq',
             'messaging.operation': 'consume',
@@ -145,7 +146,7 @@ function patchChannel(channel: { publish?: Function; sendToQueue?: Function; con
         })
 
         try {
-          handler(msg)
+          runWithContext(span, () => handler(msg))
           endSpan(span, 'ok')
         } catch (err) {
           endSpan(span, 'error', err instanceof Error ? err.message : String(err))

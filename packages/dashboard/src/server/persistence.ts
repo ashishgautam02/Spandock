@@ -1,22 +1,15 @@
-import type { Span, LogEntry, FluxorySettings } from '@fluxory/core'
+import type { Span, LogEntry, SpanDockSettings } from 'spandock-core'
 import fs from 'fs'
 import path from 'path'
 
-let initSqlJs: typeof import('sql.js').default
-let Database: import('sql.js').SqlJsStatic['Database'] | null = null
-
-interface SqlJsDatabase {
-  run(sql: string, params?: unknown[]): void
-  exec(sql: string): { columns: string[]; values: unknown[][] }[]
-  export(): Uint8Array
-  close(): void
-}
+import type { Database as SqlJsDatabase } from 'sql.js'
 
 export class Persistence {
   private db: SqlJsDatabase | null = null
   private dbPath: string
   private saveTimer: ReturnType<typeof setInterval> | null = null
   private dirty = false
+  private writing: Promise<void> | null = null
   ready: Promise<void>
 
   constructor(dbPath: string) {
@@ -34,8 +27,8 @@ export class Persistence {
     }
 
     this.db = buffer
-      ? new sqljs.Database(buffer) as unknown as SqlJsDatabase
-      : new sqljs.Database() as unknown as SqlJsDatabase
+      ? new sqljs.Database(buffer)
+      : new sqljs.Database()
 
     this.db.run(`CREATE TABLE IF NOT EXISTS spans (
       traceId TEXT NOT NULL,
@@ -62,7 +55,7 @@ export class Persistence {
     const dir = path.dirname(this.dbPath)
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
 
-    this.saveTimer = setInterval(() => this.saveToDisk(), 5_000)
+    this.saveTimer = setInterval(() => { void this.persist() }, 5_000)
   }
 
   saveSpan(span: Span): void {
@@ -83,14 +76,14 @@ export class Persistence {
     this.dirty = true
   }
 
-  saveSettings(settings: FluxorySettings): void {
+  saveSettings(settings: SpanDockSettings): void {
     if (!this.db) return
     this.db.run(
       `INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)`,
       ['settings', JSON.stringify(settings)]
     )
     this.dirty = true
-    this.saveToDisk()
+    void this.persist()
   }
 
   loadSpans(): Span[] {
@@ -107,7 +100,7 @@ export class Persistence {
     return results[0].values.map(row => JSON.parse(row[0] as string))
   }
 
-  loadSettings(): FluxorySettings | null {
+  loadSettings(): SpanDockSettings | null {
     if (!this.db) return null
     const results = this.db.exec(`SELECT value FROM settings WHERE key = 'settings'`)
     if (!results.length || !results[0].values.length) return null
@@ -126,10 +119,31 @@ export class Persistence {
     this.db.run(`DELETE FROM spans`)
     this.db.run(`DELETE FROM logs`)
     this.dirty = true
-    this.saveToDisk()
+    void this.persist()
   }
 
-  private saveToDisk(): void {
+  private persist(): Promise<void> {
+    if (this.writing) return this.writing
+    if (!this.db || !this.dirty) return Promise.resolve()
+    this.writing = this.doWrite()
+    return this.writing
+  }
+
+  private async doWrite(): Promise<void> {
+    try {
+      while (this.db && this.dirty) {
+        this.dirty = false
+        const data = this.db.export()
+        await fs.promises.writeFile(this.dbPath, Buffer.from(data))
+      }
+    } catch {
+      this.dirty = true
+    } finally {
+      this.writing = null
+    }
+  }
+
+  private saveToDiskSync(): void {
     if (!this.db || !this.dirty) return
     try {
       const data = this.db.export()
@@ -138,9 +152,15 @@ export class Persistence {
     } catch {}
   }
 
-  destroy(): void {
-    if (this.saveTimer) clearInterval(this.saveTimer)
-    this.saveToDisk()
+  async destroy(): Promise<void> {
+    if (this.saveTimer) {
+      clearInterval(this.saveTimer)
+      this.saveTimer = null
+    }
+    if (this.writing) {
+      await this.writing.catch(() => {})
+    }
+    this.saveToDiskSync()
     this.db?.close()
     this.db = null
   }

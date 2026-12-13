@@ -1,6 +1,6 @@
 import React from 'react'
-import type { Span } from '@fluxory/core'
-import { shortId } from '@fluxory/core'
+import type { Span } from 'spandock-core'
+import { shortId } from 'spandock-core'
 
 function formatTimestamp(ts: number): string {
   return new Date(ts).toLocaleTimeString('en-US', {

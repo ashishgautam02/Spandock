@@ -1,4 +1,5 @@
-import { startSpan, endSpan, getContext } from '@fluxory/core'
+import { loadModule } from '../load-module'
+import { startSpan, endSpan, getContext } from 'spandock-core'
 import { getTransport, getNodeConfig } from '../config'
 
 let patched = false
@@ -8,12 +9,12 @@ export function patchMySQL(): void {
   patched = true
 
   try {
-    const mysql2 = require('mysql2')
+    const mysql2 = loadModule('mysql2')
     patchConnection(mysql2.Connection?.prototype)
   } catch {}
 
   try {
-    const mysql2Promise = require('mysql2/promise')
+    const mysql2Promise = loadModule('mysql2/promise')
     patchPromiseConnection(mysql2Promise)
   } catch {}
 }

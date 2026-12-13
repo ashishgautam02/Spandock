@@ -1,4 +1,5 @@
-import { startSpan, endSpan, setContext } from '@fluxory/core'
+import { endSpan } from 'spandock-core'
+import { startClientSpan } from '../span'
 import { getTransport, getClientConfig } from '../config'
 import { getElementDescriptor } from '../session'
 
@@ -15,11 +16,11 @@ export function patchClicks(): void {
     const target = event.target
     if (!(target instanceof Element)) return
 
-    const interactive = target.closest('a, button, [role="button"], input[type="submit"], [data-fluxory]')
+    const interactive = target.closest('a, button, [role="button"], input[type="submit"], [data-spandock], [data-fluxory]')
     if (!interactive) return
 
     const descriptor = getElementDescriptor(interactive)
-    const span = startSpan({
+    const span = startClientSpan({
       operationName: `click: ${descriptor}`,
       kind: 'internal',
       serviceType: 'browser',
@@ -31,7 +32,6 @@ export function patchClicks(): void {
       },
     })
 
-    setContext({ traceId: span.traceId, spanId: span.spanId })
     endSpan(span, 'ok')
     getTransport()?.add(span)
   }, { capture: true, passive: true })

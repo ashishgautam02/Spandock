@@ -1,7 +1,7 @@
-﻿{
-  "name": "@fluxory/node",
-  "version": "0.1.1",
-  "description": "Node.js auto-instrumentation for Fluxory observability",
+{
+  "name": "spandock-node",
+  "version": "0.1.2",
+  "description": "Node.js auto-instrumentation for SpanDock observability",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
@@ -17,10 +17,11 @@
   ],
   "scripts": {
     "build": "tsup",
+    "typecheck": "tsc --noEmit",
     "dev": "tsup --watch"
   },
   "dependencies": {
-    "@fluxory/core": "0.1.1"
+    "spandock-core": "0.1.2"
   },
   "devDependencies": {
     "@types/node": "^20.10.0",
@@ -30,7 +31,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ashishgautam02/fluxory-npm",
+    "url": "https://github.com/ashishgautam02/spandock",
     "directory": "packages/node"
   },
   "keywords": [

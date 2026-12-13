@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react'
-import type { Trace, Span } from '@fluxory/core'
+import type { Trace, Span } from 'spandock-core'
 
 function formatDuration(ms?: number): string {
   if (ms == null) return '--'

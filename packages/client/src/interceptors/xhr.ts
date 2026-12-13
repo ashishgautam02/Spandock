@@ -1,44 +1,53 @@
-import { startSpan, endSpan, formatTraceparent, getContext, type Span } from '@fluxory/core'
+import { endSpan, formatTraceparent, getContext } from 'spandock-core'
+import { startClientSpan } from '../span'
 import { getTransport, getClientConfig } from '../config'
+import { canPropagateTrace, extractPath, isCollectorUrl } from './http-url'
 
 let patched = false
 
 export function patchXHR(): void {
-  if (patched || typeof window === 'undefined') return
+  if (patched || typeof window === 'undefined' || !window.XMLHttpRequest) return
   patched = true
 
   const OriginalXHR = window.XMLHttpRequest
   const originalOpen = OriginalXHR.prototype.open
   const originalSend = OriginalXHR.prototype.send
   const originalSetRequestHeader = OriginalXHR.prototype.setRequestHeader
+  const requests = new WeakMap<XMLHttpRequest, { method: string; url: string; hasTraceparent: boolean }>()
 
-  OriginalXHR.prototype.open = function fluxoryOpen(
-    this: XMLHttpRequest & { _fluxoryMethod?: string; _fluxoryUrl?: string },
+  OriginalXHR.prototype.open = function spandockOpen(
+    this: XMLHttpRequest,
     method: string,
     url: string | URL,
     ...rest: unknown[]
   ): void {
-    this._fluxoryMethod = method
-    this._fluxoryUrl = String(url)
-    return (originalOpen as Function).call(this, method, url, ...rest)
+    Reflect.apply(originalOpen, this, [method, url, ...rest])
+    requests.set(this, { method, url: String(url), hasTraceparent: false })
   }
 
-  OriginalXHR.prototype.send = function fluxorySend(
-    this: XMLHttpRequest & { _fluxoryMethod?: string; _fluxoryUrl?: string; _fluxorySpan?: Span },
+  OriginalXHR.prototype.setRequestHeader = function (name, value) {
+    originalSetRequestHeader.call(this, name, value)
+    const request = requests.get(this)
+    if (request && name.toLowerCase() === 'traceparent') request.hasTraceparent = true
+  }
+
+  OriginalXHR.prototype.send = function spandockSend(
+    this: XMLHttpRequest,
     body?: Document | XMLHttpRequestBodyInit | null,
   ): void {
     const config = getClientConfig()
-    if (!config?.enabled || !this._fluxoryUrl) {
+    const request = requests.get(this)
+    if (!config?.enabled || !request) {
       return originalSend.call(this, body)
     }
 
-    const url = this._fluxoryUrl
+    const { url } = request
     if (isCollectorUrl(url, config.collectorUrl)) {
       return originalSend.call(this, body)
     }
 
-    const method = (this._fluxoryMethod ?? 'GET').toUpperCase()
-    const span = startSpan({
+    const method = request.method.toUpperCase()
+    const span = startClientSpan({
       operationName: `${method} ${extractPath(url)}`,
       kind: 'client',
       serviceType: 'external',
@@ -50,50 +59,27 @@ export function patchXHR(): void {
       },
     })
 
-    this._fluxorySpan = span
+    if (!request.hasTraceparent && canPropagateTrace(url, config.tracePropagationOrigins)) {
+      try {
+        originalSetRequestHeader.call(this, 'traceparent', formatTraceparent(span.traceId, span.spanId, span.sampled))
+      } catch {}
+    }
 
+    const onLoadEnd = () => {
+      span.attributes['http.status_code'] = this.status
+      endSpan(span, this.status > 0 && this.status < 400 ? 'ok' : 'error')
+      getTransport()?.add(span)
+    }
+    this.addEventListener('loadend', onLoadEnd, { once: true })
     try {
-      originalSetRequestHeader.call(this, 'traceparent', formatTraceparent(span.traceId, span.spanId))
-    } catch {}
-
-    this.addEventListener('loadend', function onLoadEnd() {
-      if (span) {
-        span.attributes['http.status_code'] = this.status
-        endSpan(span, this.status > 0 && this.status < 400 ? 'ok' : 'error')
+      return originalSend.call(this, body)
+    } catch (error) {
+      this.removeEventListener('loadend', onLoadEnd)
+      if (span.endTime === undefined) {
+        endSpan(span, 'error', error instanceof Error ? error.message : String(error))
         getTransport()?.add(span)
       }
-    })
-
-    this.addEventListener('error', function onError() {
-      if (span) {
-        endSpan(span, 'error', 'XHR network error')
-        getTransport()?.add(span)
-      }
-    })
-
-    this.addEventListener('timeout', function onTimeout() {
-      if (span) {
-        endSpan(span, 'error', 'XHR timeout')
-        getTransport()?.add(span)
-      }
-    })
-
-    return originalSend.call(this, body)
-  }
-}
-
-function isCollectorUrl(url: string, collectorUrl: string): boolean {
-  try {
-    return new URL(url, window.location.origin).origin === new URL(collectorUrl).origin
-  } catch {
-    return false
-  }
-}
-
-function extractPath(url: string): string {
-  try {
-    return new URL(url, window.location.origin).pathname
-  } catch {
-    return url
+      throw error
+    }
   }
 }

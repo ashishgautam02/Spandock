@@ -1,7 +1,8 @@
-import { type DeepPartial, type FluxoryConfig, createTracker } from '@fluxory/core'
+import { type DeepPartial, type SpanDockConfig, createTracker } from 'spandock-core'
 import { initNode, getTransport, getLogTransport, getNodeConfig } from './config'
 import { maybeStartDashboard } from './dashboard'
 import { patchHttp } from './interceptors/http'
+import { patchFetch } from './interceptors/fetch'
 import { patchMongoDB } from './interceptors/mongodb'
 import { patchRedis } from './interceptors/redis'
 import { patchPg } from './interceptors/pg'
@@ -16,10 +17,10 @@ import { patchKafka } from './interceptors/kafka'
 import { patchStdout } from './interceptors/stdout'
 
 export { expressMiddleware } from './interceptors/express'
-export { withFluxoryMiddleware, withFluxoryAction, withFluxoryRoute } from './interceptors/nextjs'
-export { initNode } from './config'
+export { withSpanDockMiddleware, withSpanDockAction, withSpanDockRoute, withFluxoryMiddleware, withFluxoryAction, withFluxoryRoute } from './interceptors/nextjs'
+export { initNode, flush } from './config'
 
-export const fluxory = createTracker(
+export const spandock = createTracker(
   () => getTransport(),
   () => getLogTransport(),
   () => {
@@ -27,17 +28,26 @@ export const fluxory = createTracker(
     return { serviceName: cfg?.serviceName ?? 'node-service', serviceType: cfg?.serviceType ?? 'server' }
   },
 )
-export type { FluxoryTracker, TrackerSpan, TraceOptions } from '@fluxory/core'
+/** @deprecated Use spandock. */
+export const fluxory = spandock
+export type { SpanDockTracker, FluxoryTracker, TrackerSpan, TraceOptions } from 'spandock-core'
 
 let initialized = false
 
-export function init(opts?: DeepPartial<FluxoryConfig>): void {
-  if (initialized) return
+export function init(opts?: DeepPartial<SpanDockConfig>): void {
+  if (initialized && opts === undefined) return
+  const config = initNode(opts)
+  if (!initialized) patchInterceptors()
+  queueMicrotask(() => {
+    if (getNodeConfig() === config) maybeStartDashboard(config).catch(() => {})
+  })
+}
+
+function patchInterceptors(): void {
   initialized = true
 
-  const config = initNode(opts)
-
   patchHttp()
+  patchFetch()
   patchMongoDB()
   patchRedis()
   patchPg()
@@ -50,8 +60,6 @@ export function init(opts?: DeepPartial<FluxoryConfig>): void {
   patchRabbitMQ()
   patchKafka()
   patchStdout()
-
-  maybeStartDashboard(config).catch(() => {})
 }
 
 init()

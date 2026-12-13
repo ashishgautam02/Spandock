@@ -1,5 +1,5 @@
-import type { LogLevel, LogEntry } from '@fluxory/core'
-import { getContext } from '@fluxory/core'
+import type { LogLevel, LogEntry } from 'spandock-core'
+import { getContext } from 'spandock-core'
 import { getLogTransport, getNodeConfig } from '../config'
 
 const ANSI_RE = /\x1b\[[0-9;]*m/g
@@ -61,7 +61,7 @@ export function patchStdout(): void {
     try {
       for (const line of lines) {
         const cleaned = clean(line)
-        if (!cleaned) continue
+        if (!cleaned || cleaned.startsWith('[spandock]')) continue
 
         const ctx = getContext()
         const entry: LogEntry = {

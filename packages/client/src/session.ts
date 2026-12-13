@@ -1,4 +1,4 @@
-import { generateTraceId, generateSpanId } from '@fluxory/core'
+import { generateTraceId, generateSpanId } from 'spandock-core'
 
 let sessionId: string | null = null
 let sessionSpanId: string | null = null
@@ -16,6 +16,13 @@ export function getSessionSpanId(): string {
     getSessionId()
   }
   return sessionSpanId!
+}
+
+export function getSessionAttributes(): Record<string, string> {
+  return {
+    'session.id': getSessionId(),
+    'session.root_span_id': getSessionSpanId(),
+  }
 }
 
 export function getPageUrl(): string {

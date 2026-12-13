@@ -1,3 +1,5 @@
+import { readEnv } from './env'
+
 const DEFAULT_LIMIT = 10_000
 const WINDOW_MS = 60_000
 
@@ -12,7 +14,7 @@ export class RateLimiter {
   private cleanupTimer: ReturnType<typeof setInterval>
 
   constructor(limit?: number) {
-    this.limit = limit ?? (parseInt(process.env.FLUXORY_RATE_LIMIT ?? '', 10) || DEFAULT_LIMIT)
+    this.limit = limit ?? (parseInt(readEnv('SPANDOCK_RATE_LIMIT') ?? '', 10) || DEFAULT_LIMIT)
     this.cleanupTimer = setInterval(() => this.cleanup(), WINDOW_MS)
   }
 

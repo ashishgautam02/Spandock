@@ -1,7 +1,7 @@
 {
-  "name": "@fluxory/core",
-  "version": "0.1.1",
-  "description": "Core types, trace IDs, and transport for Fluxory observability",
+  "name": "spandock-core",
+  "version": "0.1.2",
+  "description": "Core types, trace IDs, and transport for SpanDock observability",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
@@ -17,6 +17,7 @@
   ],
   "scripts": {
     "build": "tsup",
+    "typecheck": "tsc --noEmit",
     "dev": "tsup --watch"
   },
   "devDependencies": {
@@ -26,7 +27,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ashishgautam02/fluxory-npm",
+    "url": "https://github.com/ashishgautam02/spandock",
     "directory": "packages/core"
   },
   "keywords": [

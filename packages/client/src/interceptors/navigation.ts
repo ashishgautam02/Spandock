@@ -1,4 +1,5 @@
-import { startSpan, endSpan, setContext } from '@fluxory/core'
+import { endSpan } from 'spandock-core'
+import { startClientSpan } from '../span'
 import { getTransport, getClientConfig } from '../config'
 
 let patched = false
@@ -10,12 +11,12 @@ export function patchNavigation(): void {
   const originalPushState = history.pushState.bind(history)
   const originalReplaceState = history.replaceState.bind(history)
 
-  history.pushState = function fluxoryPushState(...args: Parameters<typeof history.pushState>): void {
+  history.pushState = function spandockPushState(...args: Parameters<typeof history.pushState>): void {
     trackNavigation('pushState', args[2]?.toString() ?? '')
     return originalPushState(...args)
   }
 
-  history.replaceState = function fluxoryReplaceState(...args: Parameters<typeof history.replaceState>): void {
+  history.replaceState = function spandockReplaceState(...args: Parameters<typeof history.replaceState>): void {
     trackNavigation('replaceState', args[2]?.toString() ?? '')
     return originalReplaceState(...args)
   }
@@ -29,7 +30,7 @@ function trackNavigation(trigger: string, url: string): void {
   const config = getClientConfig()
   if (!config?.enabled) return
 
-  const span = startSpan({
+  const span = startClientSpan({
     operationName: `navigate: ${url || window.location.pathname}`,
     kind: 'internal',
     serviceType: 'browser',
@@ -40,7 +41,6 @@ function trackNavigation(trigger: string, url: string): void {
     },
   })
 
-  setContext({ traceId: span.traceId, spanId: span.spanId })
   endSpan(span, 'ok')
   getTransport()?.add(span)
 }

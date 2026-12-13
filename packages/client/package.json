@@ -1,7 +1,7 @@
-﻿{
-  "name": "@fluxory/client",
-  "version": "0.1.1",
-  "description": "Browser auto-instrumentation for Fluxory observability",
+{
+  "name": "spandock-client",
+  "version": "0.1.2",
+  "description": "Browser auto-instrumentation for SpanDock observability",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
@@ -17,10 +17,11 @@
   ],
   "scripts": {
     "build": "tsup",
+    "typecheck": "tsc --noEmit",
     "dev": "tsup --watch"
   },
   "dependencies": {
-    "@fluxory/core": "0.1.1"
+    "spandock-core": "0.1.2"
   },
   "devDependencies": {
     "tsup": "^8.0.1",
@@ -29,7 +30,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ashishgautam02/fluxory-npm",
+    "url": "https://github.com/ashishgautam02/spandock",
     "directory": "packages/client"
   },
   "keywords": [
