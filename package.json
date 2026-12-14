@@ -1,6 +1,25 @@
 {
   "name": "spandock",
-  "private": true,
+  "version": "0.1.2",
+  "description": "Documentation and package selector for SpanDock observability SDKs",
+  "license": "MIT",
+  "homepage": "https://github.com/ashishgautam02/spandock#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ashishgautam02/spandock.git"
+  },
+  "files": [
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "spandock",
+    "observability",
+    "tracing",
+    "logging",
+    "monitoring",
+    "documentation"
+  ],
   "workspaces": [
     "packages/*"
   ],

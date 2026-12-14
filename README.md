@@ -26,6 +26,79 @@
 
 The dashboard connects over WebSocket and renders a live topology graph, trace waterfall, log viewer, and span detail view — all in real time.
 
+> **Package page:** `spandock` is the documentation and package-selection page. Installing it does not install or run instrumentation. Choose the scoped SDK packages below for your application.
+
+## Choose your packages
+
+Install only the SDKs that run in your application. The dashboard is the collector and UI that receives their telemetry. `@spandock/core` is installed automatically as an SDK dependency; you do not need to add it yourself.
+
+| Your stack | Install | What it does |
+| ---------- | ------- | ------------ |
+| Node.js backend only | `npm install @spandock/node @spandock/dashboard` | Instruments supported Node.js libraries and runs the collector/dashboard. |
+| Browser app only | `npm install @spandock/client` | Instruments browser requests and interactions. Send its data to a SpanDock dashboard or collector. |
+| Node.js backend and browser app | `npm install @spandock/node @spandock/client @spandock/dashboard` | Correlates browser and backend spans in one dashboard. |
+| Dashboard/collector only | `npm install @spandock/dashboard` | Receives telemetry from SDKs running elsewhere and serves the dashboard. |
+
+### What happens to a trace
+
+The Node SDK patches supported server libraries when it loads. The browser SDK patches browser networking and records configured interactions. Both send spans to the dashboard collector; the W3C `traceparent` header connects browser requests to backend work. The dashboard streams the received spans to its UI. The collector can run in the Node process or as a separate `npx spandock` process.
+
+### Stack examples
+
+**Node.js API (Express, databases, queues, or other supported libraries):**
+
+```bash
+npm install @spandock/node @spandock/dashboard
+npx spandock
+```
+
+Load the SDK before your app imports the instrumented libraries:
+
+```js
+// app.js — first line
+require('@spandock/node')
+```
+
+Or set `SPANDOCK_DASHBOARD=true` and start your app to run the collector/dashboard in the same process.
+
+**Browser app only (React, Vue, or another browser app):**
+
+```bash
+npm install @spandock/client
+```
+
+Initialize it in browser code and point it at a reachable collector:
+
+```js
+import { init } from '@spandock/client'
+
+init({ collectorUrl: 'https://telemetry.example.com' })
+```
+
+**Full stack (browser app plus Node.js API):** install all three packages. Configure the server with `SPANDOCK_DASHBOARD=true`, `SPANDOCK_BROWSER_KEY`, and the exact frontend origin in `SPANDOCK_CORS_ORIGIN` when the collector is cross-origin. Keep `SPANDOCK_API_KEY` server-side; the browser key is intentionally public and only permits span ingestion.
+
+```bash
+npm install @spandock/node @spandock/client @spandock/dashboard
+```
+
+```js
+// server.js — load before instrumented libraries
+require('@spandock/node')
+```
+
+```js
+// Browser entry point
+import { init } from '@spandock/client'
+
+init({
+  collectorUrl: 'https://telemetry.example.com',
+  apiKey: 'browser-ingestion-key',
+  tracePropagationOrigins: ['https://api.example.com'],
+})
+```
+
+For a browser-only deployment, provision the dashboard/collector separately. For a full-stack deployment, the Node service can host it or both SDKs can send to a dedicated dashboard service.
+
 ## Packages
 
 | Package                | Purpose                                                                        |
